@@ -18,7 +18,7 @@ it, and credit you when the fix is published unless you prefer otherwise.
 
 ## Scope
 
-- The pool API and website (`pool_manager/pool_v2`), including authentication,
+- The pool API and website (`openpool`), including authentication,
   member funds, withdrawals, work assignment and settlement.
 - The operations tools under `tools/` and the deployment templates under
   `deploy/`.

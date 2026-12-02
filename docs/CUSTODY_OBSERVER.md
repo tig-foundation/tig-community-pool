@@ -1,6 +1,6 @@
 # Custody transfer observation and reconciliation
 
-`tools/observe_custody_v2.py` continuously captures finalized ERC-20 transfers
+`tools/observe_custody.py` continuously captures finalized ERC-20 transfers
 for the configured TIG token and custody wallet. It uses read-only JSON-RPC
 methods; it cannot sign or send a transaction. Migration 008 adds the immutable
 response archive, processed batches, custody checks and alerts, plus a protected
@@ -42,9 +42,9 @@ work; it cannot be used to reconcile unexplained activity after launch.
 
 ```sh
 # Use the pool's own environment and database, after explicit migration.
-export POOL_V2_DATABASE_DSN='<runtime database connection>'
-export POOL_V2_CUSTODY_RPC_URL='<verified read-only RPC endpoint>'
-python3 tools/observe_custody_v2.py \
+export OPENPOOL_DATABASE_DSN='<runtime database connection>'
+export OPENPOOL_CUSTODY_RPC_URL='<verified read-only RPC endpoint>'
+python3 tools/observe_custody.py \
   --chain-id 8453 --token '<verified TIG token>' --custody '<new custody wallet>' \
   --confirmations 12 --start-height '<first funding block or earlier>' \
   --spool '<persistent custody archive directory>'
@@ -152,7 +152,7 @@ transfer evidence. Automatic native-transfer discovery remains a separate task.
 
 A read-only public Base capture from block **51,572,936** includes a real TIG
 transfer of **1.151417509939734543 TIG** and 22 RPC responses. It is preserved in
-[`custody-block-51572936.json.gz`](../tests/v2/fixtures/custody-block-51572936.json.gz).
+[`custody-block-51572936.json.gz`](../tests/fixtures/custody-block-51572936.json.gz).
 Offline verification reproduces the receipt and token-balance change; altering
 the closing balance is rejected. This sample was not imported into any member
 ledger. No live payment or benchmark was made.

@@ -24,7 +24,7 @@ final facts instead of every repeated global response. Pending arbitration and
 failed requests hold final evidence. The following describes the full-snapshot capture
 path; financial ownership and credit rules remain the same.
 
-`tools/observe_reports_v2.py` independently polls public reports/arbitrations.
+`tools/observe_reports.py` independently polls public reports/arbitrations.
 It captures the current and preceding three protocol rounds by default. Add
 `--reporting-round` for an older unresolved round. Each request is bracketed by
 current block reads, saved to a local durable spool before database access, and
@@ -34,11 +34,11 @@ they cannot stand in for an empty report list. Use a separate spool directory
 and collector identity for each independent replica.
 
 ```sh
-python tools/observe_reports_v2.py --collector reports-a \
+python tools/observe_reports.py --collector reports-a \
   --spool /var/lib/community-pool/reports-a --recent-rounds 4
 ```
 
-Supply the pool database through `POOL_V2_DATABASE_DSN`. Schema
+Supply the pool database through `OPENPOOL_DATABASE_DSN`. Schema
 migration is a separate operation. This public GET-only collector has no TIG
 API key, wallet key, settlement authority or transfer capability. Its finite
 `--once` mode returns nonzero if recording remains pending or evidence is
@@ -57,7 +57,7 @@ for player `0xb9a66a0f6c1aedadfd7d03e9d9b2388da67300f5` and challenge `c008`.
 It was absent from the adjacent round-134 and round-136 responses. This is one
 verified association, not proof that creation and reporting rounds always
 coincide. The probe's request provenance and counts are retained in
-`tests/v2/fixtures/reporting-round-manifest.json`.
+`tests/fixtures/reporting-round-manifest.json`.
 
 Confirmed report identities, nonces and arbitration decisions are immutable.
 Omission or contradiction of a previously confirmed fact invalidates a capture.
@@ -148,14 +148,14 @@ Change the limits with the owner database role. Each change appends a reviewed
 revision with its actor and reason; identical limits add nothing:
 
 ```sh
-python tools/set_missing_block_policy_v2.py            # show the current limits
-python tools/set_missing_block_policy_v2.py --max-missing-per-round 50 \
+python tools/set_missing_block_policy.py            # show the current limits
+python tools/set_missing_block_policy.py --max-missing-per-round 50 \
   --warn-missing-per-round 10 --actor "pool operator" \
   --reason "reviewed: the collector outage was unrecoverable"
 ```
 
 A limit of 0 restores the strict rule. The primary health check,
-`tools/mainnet_health_check_v2.py`, judges block history by this tolerance:
+`tools/health_check.py`, judges block history by this tolerance:
 held rounds, a current round already over the limit and unresolved conflicting
 heights are issues, while tolerated and waived gaps are recorded only.
 
@@ -182,7 +182,7 @@ and the source attempts to recover the block, then invoke the explicit admin
 tool with the owner database role:
 
 ```sh
-python tools/waive_prelaunch_gap_v2.py --height <missing height> \
+python tools/waive_prelaunch_gap.py --height <missing height> \
   --actor "pool operator" \
   --reason "unrecoverable prelaunch observation gap; no pool work in round <round>" \
   --evidence-json /secure/path/gap-<missing height>-evidence.json

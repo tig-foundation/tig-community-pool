@@ -125,15 +125,15 @@ advance the database recovery point; WAL and bases provide that protection.
 
 | Host | Location | Content |
 |---|---|---|
-| Primary | Docker `innopool-v2-mainnet-db`, database `innopool_v2_mainnet`, schema `pool_v2` | Ledger, ownership, captures, credit, settlement and controls |
-| Primary | `/var/lib/innopool-v2-mainnet/spool/{blocks,reports,custody,funding}/` | `pending/`, `recorded/`, `chunks/` and writing pins |
-| Primary | `/opt/innopool-v2-mainnet/` | Pinned releases, worker releases, artifacts and operation scripts |
-| Primary | `/etc/innopool-v2-mainnet/` | Protected runtime/deployment settings and credentials |
-| Primary | `/var/lib/innopool-v2-mainnet-backups/` | Encrypted exports and checked release/configuration manifests |
-| Recovery | `/var/lib/innopool-v2-mainnet/primary-continuous/` | Verified database bases, WAL and protection records |
-| Recovery | `/var/lib/innopool-v2-mainnet/primary-base-archives/` | Two older verified bases on existing root disk; newest stays on the volume |
-| Recovery | `/var/lib/innopool-v2-mainnet/primary-pending-evidence/` | Two verified pending-file snapshots |
-| Recovery | `/var/lib/innopool-v2-mainnet/primary-backups/` | Pulled release and encrypted configuration exports |
+| Primary | Docker `openpool-db`, database `openpool`, schema `openpool` | Ledger, ownership, captures, credit, settlement and controls |
+| Primary | `/var/lib/openpool/spool/{blocks,reports,custody,funding}/` | `pending/`, `recorded/`, `chunks/` and writing pins |
+| Primary | `/opt/openpool/` | Pinned releases, worker releases, artifacts and operation scripts |
+| Primary | `/etc/openpool/` | Protected runtime/deployment settings and credentials |
+| Primary | `/var/lib/openpool-backups/` | Encrypted exports and checked release/configuration manifests |
+| Recovery | `/var/lib/openpool/primary-continuous/` | Verified database bases, WAL and protection records |
+| Recovery | `/var/lib/openpool/primary-base-archives/` | Two older verified bases on existing root disk; newest stays on the volume |
+| Recovery | `/var/lib/openpool/primary-pending-evidence/` | Two verified pending-file snapshots |
+| Recovery | `/var/lib/openpool/primary-backups/` | Pulled release and encrypted configuration exports |
 
 The newest database base, continuous WAL and pending snapshots use persistent
 guarded bind mounts on a dedicated EXT4 volume mounted at `/mnt/<volume>`.

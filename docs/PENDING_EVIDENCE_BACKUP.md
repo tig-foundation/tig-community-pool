@@ -54,26 +54,26 @@ copied. Database financial commits retain the existing synchronous WAL policy.
 
 1. Verify disk capacity, the current WAL receiver and a fresh verified base.
    Keep new work paused. Do not delete older required recovery data for space.
-2. Install `mainnet_pending_evidence_v2.py` and its `mainnet_backup_v2.py` dependency
+2. Install `pending_evidence.py` and its `backup.py` dependency
    in the operations directory on both hosts. The primary exporter uses the
    existing virtual environment for its read-only PostgreSQL query.
 3. Generate a dedicated key **on the recovery host**. Add its public key on the
    primary with `from="<recovery host address>",restrict` and a forced command:
-   `/opt/innopool-v2-mainnet/venv/bin/python /opt/innopool-v2-mainnet/operations/mainnet_pending_evidence_v2.py export`.
+   `/opt/openpool/venv/bin/python /opt/openpool/operations/pending_evidence.py export`.
    The exporter also requires `SSH_ORIGINAL_COMMAND=export-pending-v1`; the key
    permits neither arbitrary commands nor forwarding. Use existing verified
    known hosts, never automatic host-key acceptance. Keep private keys local.
 4. Install root-owned 0600 copies of
-   [`pending-evidence.json.example`](../deploy/v2-mainnet/pending-evidence.json.example)
-   and [`recovery-protection.json.example`](../deploy/v2-mainnet/recovery-protection.json.example).
+   [`pending-evidence.json.example`](../deploy/templates/pending-evidence.json.example)
+   and [`recovery-protection.json.example`](../deploy/templates/recovery-protection.json.example).
    The receiver checks the configured `source_host` against the
-   `hosts.primary` value of `/etc/innopool-v2-mainnet/deployment.json` and
+   `hosts.primary` value of `/etc/openpool/deployment.json` and
    refuses any other source; `deployment.json` carries a `hosts` object with
    the `primary` and `recovery` addresses used by the backup and restore
    tools. Install the pending-evidence service/timer examples, run one copy
    manually, and verify the snapshot before enabling its timer.
 5. Install the updated backup health module and recovery health tool. Point the
-   existing recovery health service at `mainnet_recovery_health_v2.py` using the
+   existing recovery health service at `recovery_health.py` using the
    supplied recovery health service example. The recovery profile expects pool
    services and independent collectors to remain inactive. Database bases, WAL,
    settings and pending-file protection must all be healthy. The reserve check
@@ -90,8 +90,8 @@ copied. Database financial commits retain the existing synchronous WAL policy.
 Choose the snapshot named in `primary-pending-evidence/status.json`. Run:
 
 ```sh
-python3 /opt/innopool-v2-mainnet/operations/mainnet_pending_evidence_v2.py restore \
-  --snapshot /var/lib/innopool-v2-mainnet/primary-pending-evidence/snapshots/SNAPSHOT_ID \
+python3 /opt/openpool/operations/pending_evidence.py restore \
+  --snapshot /var/lib/openpool/primary-pending-evidence/snapshots/SNAPSHOT_ID \
   --target /a/new/isolated/spool
 ```
 

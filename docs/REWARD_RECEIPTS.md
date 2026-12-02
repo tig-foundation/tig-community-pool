@@ -1,6 +1,6 @@
 # Observing mainnet reward distributions
 
-`tools/inspect_rewards_v2.py` reads finalized Base evidence. It verifies the
+`tools/inspect_rewards.py` reads finalized Base evidence. It verifies the
 network, TIG token and pinned deployed TokenLocker bytecode, then reports
 claimable, locked and pending amounts separately. It can decode a finalized
 reward transaction and compare every player amount against a saved TIG
@@ -50,7 +50,7 @@ penalties from an omitted field or subtract an already applied penalty twice.
 network and contract pin. This example only reads public mainnet data:
 
 ```sh
-python tools/inspect_rewards_v2.py \
+python tools/inspect_rewards.py \
   --rpc https://mainnet.base.org --chain-id 8453 \
   --token 0x0c03ce270b4826ec62e7dd007f0b716068639f7b \
   --wallet <pool custody wallet> \

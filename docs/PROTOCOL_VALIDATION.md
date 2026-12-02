@@ -1,6 +1,6 @@
 # Protocol probe
 
-`tools/probe_tig_v2.py` captures complete TIG protocol inputs for a few
+`tools/probe_tig.py` captures complete TIG protocol inputs for a few
 consecutive blocks and checks the qualifying-credit arithmetic and public
 report parsing against them. It does not submit benchmarks, change a reward
 destination, authenticate a member, or make any ledger or token movement, and
@@ -14,12 +14,12 @@ backup, redundancy and retention, is described in
 From this repository, using Python 3.12 and its standard library:
 
 ```sh
-python3 tools/probe_tig_v2.py \
+python3 tools/probe_tig.py \
   --output /tmp/community-pool-observations \
   --snapshots 2 --max-wait 240 \
   --reports-round 129 --reports-round 130
 
-PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests/v2 -p 'test_protocol.py' -v
+PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -p 'test_protocol.py' -v
 ```
 
 Use an empty output directory. The probe queries the latest block, its
@@ -44,7 +44,7 @@ Source data is never filled with zeros or copied forward from an older block.
 
 ## Recorded fixtures
 
-[`tests/v2/fixtures`](../tests/v2/fixtures) holds two consecutive mainnet
+[`tests/fixtures`](../tests/fixtures) holds two consecutive mainnet
 blocks captured this way, with their response provenance, and the public
 report and arbitration responses for two rounds. `test_protocol.py` replays
 them: the validator reconstructs exact fractional bundle credit using the
@@ -73,7 +73,7 @@ The captured TIG block advertises chain ID `0x14a33` (84531), RPC URL
 
 A separate read-only RPC check returned chain ID `0x2105` (8453), and the
 token's `decimals()` returned 18. Its requests and responses are preserved in
-[`token-network.json`](../tests/v2/fixtures/token-network.json). Base's
+[`token-network.json`](../tests/fixtures/token-network.json). Base's
 [official chain ID documentation](https://docs.base.org/base-chain/api-reference/ethereum-json-rpc-api/eth_chainId)
 also identifies 8453 as Base Mainnet.
 

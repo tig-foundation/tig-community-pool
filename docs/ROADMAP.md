@@ -37,7 +37,7 @@ validation records or "remaining work" notes.
 | Restore rehearsal | A restore from a real primary backup replayed its post-backup transaction; the evidence audit verified every chunk digest and manifest reference of a raw evidence copy on the recovery host; a migration was applied and replayed against a restored funded pilot database with balances, collateral holds, pending withdrawals and journal history unchanged. None of these moved a token. |
 | Evidence retention on mainnet | The daily run never advanced the raw block floor between launch and 28 October 2026: the pool launched inside a round, so the launch round could never be complete and held the floor, and nothing pruned the wallet and custody spool copies. The run now starts at the first round that begins after launch and removes a spool archive once its database row has expired. On 28 October the first run under the fix advanced the floor to the end of round 136 and then hit the statement timeout while blanking 14,345 compact block copies in one statement (the table's guard trigger re-checks reservations per row); that step now runs in bounded batches, and the run of 28 October 18:01 UTC completed under it, blanking all 14,345 copies and recording its run. Spool pruning: not yet observed (nothing is 30 days old before 5 November). |
 | Early collateral release | Operator action added 28 October 2026: part or all of a finished benchmark's hold returns to the member before finalization, as an audited ledger journal; finalization then settles the remainder. First live use on 28 October 2026: a 40 TIG hold on an expired, handed-over benchmark, which the normal rule would have forfeited, was returned in full to the member as the operator's recorded decision; the member's available balance and the hold account reconciled. |
-| Protocol inputs and credit arithmetic | Two consecutive mainnet blocks from round 135 are recorded in `tests/v2/fixtures` with every active benchmark covered; the validator reproduces exact equal-sharing credit from them and parses two rounds of public reports and arbitrations. These are recorded fixtures, not observations of a live deployment; see [PROTOCOL_VALIDATION.md](PROTOCOL_VALIDATION.md). |
+| Protocol inputs and credit arithmetic | Two consecutive mainnet blocks from round 135 are recorded in `tests/fixtures` with every active benchmark covered; the validator reproduces exact equal-sharing credit from them and parses two rounds of public reports and arbitrations. These are recorded fixtures, not observations of a live deployment; see [PROTOCOL_VALIDATION.md](PROTOCOL_VALIDATION.md). |
 | Custody observation | Offline verification reproduces a recorded public token transfer and wallet balance change from archived Base RPC responses; see [CUSTODY_OBSERVER.md](CUSTODY_OBSERVER.md). |
 | Pilot resource limits | An offline Docker test showed CPU throttling and a container-local out-of-memory termination under the pilot slice; it submitted no TIG work and touched no collateral. |
 
@@ -55,26 +55,26 @@ validation records or "remaining work" notes.
 
 ## Identifiers kept for compatibility
 
-The pool is Community Pool. Some identifiers still say `innopool`, `v2` or
-`legacy` because deployed hosts, member workers, backups and recorded data
-depend on them. Renaming any of them is a paired release with its own rollback
-plan, not a text edit. Until that release, they stay as listed here.
+The software is openpool, and each pool chooses the name its members see
+(Community Pool by default). openpool renamed the pool's own deployment names
+in one fresh start: its folders, database, schema, logins, systemd units,
+Docker images and volumes, settings variables, tools and packages. Earlier
+releases used `innopool`, `v2` and `mainnet` names for them, so a deployment
+installed under those names is set up again from scratch rather than upgraded
+in place.
+
+Some identifiers still say `innopool`, `v2` or `legacy` because member workers
+and recorded data depend on them. Renaming any of them is a paired release with
+its own rollback plan, not a text edit. Until that release, they stay as listed
+here.
 
 | Identifier | Where it lives | Why it stays |
 |---|---|---|
 | `X-InnoPool-Version` header | Member protocol, website, every worker | Every deployed worker sends it on every work route. |
-| `innopoolv2mainnet-*` units and `innopoolv2mainnet.slice` | Both hosts, `deploy/v2-mainnet/` templates | Installed units; the release and operations scripts name them. |
-| `/opt/innopool-v2-mainnet`, `/etc/innopool-v2-mainnet`, `/var/lib/innopool-v2-mainnet*` | Both hosts | Release, settings, spool and backup paths. |
-| Database `innopool_v2_mainnet`, schema `pool_v2`, roles `innopool_owner`, `innopool_runtime`, `innopool_observer`, `innopool_replication`, slot `innopool_germany_archive` | Primary and recovery databases | They hold the ledger and the backups. |
-| Unix account `innopoolmainnet`, group `innopoolbackup` | Both hosts | File ownership of releases, spools and backups. |
 | `innopool-v2-member` install directory, `installation-v2.json`, marker kind `innopool-v2-worker` | Every member machine | The installer refuses a directory whose marker differs. |
 | Container labels `innopool.v2.owner` and `innopool.v2.benchmark`, container names `innopool-v2-<namespace>-<key>`, transient units `innopool-member-helper-*` | Member machines and helpers | A worker manages only containers carrying its own labels; renaming orphans benchmarks in flight. |
-| Packages `pool_manager.pool_v2` and `worker_v2`, `tools/*_v2.py`, `deploy/v2-mainnet/`, `tests/v2/`, `requirements-v2.txt` | Both repositories | Unit `ExecStart` lines, the installer's launcher, members' helper commands, CI and the release tooling reference these paths. |
-| `POOL_V2_*` environment variables | Host environment files, members' `POOL_V2_EXECUTION_TOKEN` | Configuration keys on every host and member machine. |
-| Advisory lock seed `innopool-v2:` in `database.py` | Pool processes | Every process must derive the same lock keys; change only in a release that restarts all of them together. The connection name became `openpool`. |
+| Worker package `worker_v2`, installer `install_worker_v2.py` (also the name of the pool's `/api/v2/install-worker` download), members' `POOL_V2_EXECUTION_TOKEN` | Worker repository, every member machine | The installer's launcher, members' helper commands and members' settings name them. |
 | Worker logger names and User-Agent strings (`innopool-v2-*`) | Worker processes | Harmless to rename, but worker strings ship only through a paired release. The pool's own became `openpool-*`, and its cache-buster `_openpool_read`. |
-| Stored values `legacy-compact-record-order-v1`, `legacy_*` proof fields, `pool-scoped-v2`, `pool-network-v1`, `evidence-retention-v2`, `copy-best-active-bundle-v2`, `tig-testnet-starter`, `testnet-cpu`, `innopool-pending-evidence-v1` | Database rows and archived evidence | Recorded data; migrations are checksummed and cannot be edited. |
-| nginx variables `$innopool_cloudflare_peer`, `$innopool_asset_cache_control` | `deploy/v2-mainnet/nginx.conf.example`, host nginx | Defined by the host-generated Cloudflare include. |
-| Branch `release/v2` | Both repositories | CI triggers and the release procedure follow it. |
-| `pool_manager/requirements-v2.txt`, `deploy/v2-mainnet/grant-runtime-observer-privileges.sql`, `tools/install_worker_v2.py` | Both repositories | The release step checks the first two are byte-identical to the previous release and records the installer's checksum, so even a comment change waits for a release that expects it. |
+| Stored values `legacy-compact-record-order-v1`, `legacy_*` proof fields, `pool-scoped-v2`, `pool-network-v1`, `evidence-retention-v2`, `copy-best-active-bundle-v2`, `tig-testnet-starter`, `testnet-cpu` | Database rows and archived evidence | Recorded data; migrations are checksummed, so an installed database refuses an edited one. |
+| `requirements.txt`, `deploy/templates/grant-runtime-observer-privileges.sql`, the worker's `tools/install_worker_v2.py` | Both repositories | The release step checks the first two are byte-identical to the previous release and records the installer's checksum, so even a comment change waits for a release that expects it. Before openpool the first two were `pool_manager/requirements-v2.txt` and `deploy/v2-mainnet/grant-runtime-observer-privileges.sql`, so the first openpool release compares them under their new paths. |
 | Former repository addresses `https://github.com/Daniel-T-S-Adams/community-pool.git` and `https://github.com/Daniel-T-S-Adams/community-pool-worker.git` (`FORMER_REPOSITORIES` in the worker's `tools/install_worker_v2.py`) | Every member installation made before the repositories moved | Development moved to `tig-foundation/tig-community-pool` and `tig-foundation/tig-community-pool-worker` on 19 October 2026, and `POOL_REPOSITORY` and `WORKER_REPOSITORY` now name them, so a served manifest must too. Installations made earlier recorded the former addresses, and the installer still accepts that record so one drained update moves the member over. Until the first release that names the new addresses is deployed, every worker release tag must also be pushed to the former worker repository: the installer fetches `refs/tags/<worker tag>` from the repository the manifest names, and on 27 October 2026 a member update stopped with "installation command failed: git" because the tag existed only under `tig-foundation`. Remove the former addresses once every member has updated. |

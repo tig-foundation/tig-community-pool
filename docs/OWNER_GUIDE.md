@@ -66,7 +66,7 @@ If you are also a member, use a separate member tab and the member wallet.
 
 **If the operator token is lost or leaked, replace it on the server; nothing
 else depends on it.** The token is a single secret kept in the root-only
-service environment file (`/etc/innopool-v2-mainnet/runtime.env` in the
+service environment file (`/etc/openpool/runtime.env` in the
 reference deployment). The API hashes it at startup and compares every
 operator request against that hash. The token itself is never written to the
 database, and no record depends on its value; audit rows name the actor by a
@@ -319,9 +319,9 @@ clicks. See [settlement](ROUND_SETTLEMENT.md), [reward
 receipts](REWARD_RECEIPTS.md) and [ROADMAP.md](ROADMAP.md).
 
 **Server settings can change without editing application code.** A
-deployment keeps service settings under `/etc/innopool-v2-mainnet/`, with secrets
+deployment keeps service settings under `/etc/openpool/`, with secrets
 in protected service configuration. The installed application is a fixed
-release under `/opt/innopool-v2-mainnet/releases/`. For example, changing the
+release under `/opt/openpool/releases/`. For example, changing the
 income wallet or operating reserve consists of choosing the new values,
 updating `service.json`, validating them, restarting the API and checking the
 website. The source code does not change. The retained budget is stored in

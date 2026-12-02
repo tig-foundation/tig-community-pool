@@ -1,27 +1,40 @@
 # Community Pool branding
 
-Community Pool is the name of the member-run pool for The Innovation Game (TIG)
-served by this repository. The identity is deliberately simple: one accent
+openpool runs a member-run pool for The Innovation Game (TIG). Its default
+name is Community Pool. The identity is deliberately simple: one accent
 colour, system typography and a small mark.
 
 ## Name
+
+The software is called **openpool**, written in lower case. It is the name of
+the code, the Docker image, the database, the folders on the server and the
+programs, and it never changes from one deployment to the next.
+
+The name members see is each pool's own choice. It is `POOL_NAME` in the
+deployment settings, which the setup step writes into `service.json` as
+`pool_name`, and it defaults to **Community Pool**. It can be 1 to 40
+letters, digits, spaces and `. , ' ( ) -`. The website, the API title and the
+wallet sign-in messages all take it from there. A pool can be renamed later:
+sign-in messages already issued under the old name still work.
+
+For the default name:
 
 - Write **Community Pool** as two capitalised words. Do not write
   "CommunityPool", "community pool" or "CP" in member-facing text.
 - Say "the pool" after the first mention. Add "TIG" only where the context is
   not already clear, such as a page description.
-- Member-facing text calls the pool Community Pool and nothing else. Some
-  protocol and deployment identifiers still carry older names because deployed
-  workers, services and backups depend on them: the `X-InnoPool-Version`
-  header, the `innopool-v2-*` service, directory and container names and the
-  database names. [ROADMAP.md](ROADMAP.md#identifiers-kept-for-compatibility)
-  lists them. The member API is version `2.0`; that is a protocol number, not
-  a product name.
+
+Member-facing text uses the pool's name and nothing else. A few protocol
+identifiers still carry an older name because deployed workers depend on them:
+the `X-InnoPool-Version` header and the worker's `innopool-v2-*` directory and
+container names. [ROADMAP.md](ROADMAP.md#identifiers-kept-for-compatibility)
+lists them. The member API is version `2.0`; that is a protocol number, not
+a product name.
 
 ## Mark
 
 The mark is a ring holding three dots: members pooled around one benchmark.
-It is drawn inline in the page shell (`pool_manager/pool_v2/web/index.html`)
+It is drawn inline in the page shell (`openpool/web/index.html`)
 so the website needs no extra asset, and the favicon is the same mark on an
 accent tile as a data URI. Standalone copies are in `docs/brand/`:
 
@@ -48,7 +61,7 @@ the dots individually or add gradients, shadows or outlines.
 
 Accent on white and ink on the background both exceed the 4.5:1 contrast
 ratio for normal text. The stylesheet defines these as custom properties on
-`:root` in `pool_manager/pool_v2/web/style.css`; change them there, not in
+`:root` in `openpool/web/style.css`; change them there, not in
 individual rules.
 
 ## Type and layout
@@ -66,11 +79,11 @@ individual rules.
 
 | Place | File |
 | --- | --- |
-| Page title, description, favicon, header and footer | `pool_manager/pool_v2/web/index.html` |
-| Colours, type and layout | `pool_manager/pool_v2/web/style.css` |
-| Wallet sign-in and withdrawal-wallet messages | `pool_manager/pool_v2/auth.py` |
-| API title in the OpenAPI document | `pool_manager/pool_v2/api.py` |
+| Page title, description, favicon, header and footer | `openpool/web/index.html`, where `__POOL_NAME__` stands for the pool's name |
+| Colours, type and layout | `openpool/web/style.css` |
+| Wallet sign-in and withdrawal-wallet messages | `openpool/auth.py` |
+| API title in the OpenAPI document | `openpool/api.py` |
 | Repository and guide titles | `README.md`, `docs/OWNER_GUIDE.md`, `docs/MEMBER_SETUP.md` |
 
-`tests/v2/test_api_origins.py` checks that the served shell and API carry the
-name.
+`tests/test_api_origins.py` checks that the served shell and API carry the
+name that `POOL_NAME` sets.

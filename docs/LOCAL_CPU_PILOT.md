@@ -11,10 +11,10 @@ repository's pilot procedure (`docs/LOCAL_CPU_PILOT.md`) for the worker
 commit named in the paired release. The resource procedure below describes
 the bounded shared-machine pilot, not a performance guarantee.
 
-All new pilot services must share `innopoolv2pilot.slice`: one CPU's worth of
+All new pilot services must share `openpool-pilot.slice`: one CPU's worth of
 processing, 2 GiB total memory, no swap and at most 256 processes/threads. Native
-systemd services use `Slice=innopoolv2pilot.slice`; Docker services additionally
-need `--cgroup-parent=innopoolv2pilot.slice`. Benchmark containers have their own
+systemd services use `Slice=openpool-pilot.slice`; Docker services additionally
+need `--cgroup-parent=openpool-pilot.slice`. Benchmark containers have their own
 1280-MiB limit, leaving the balance for the worker and pool services. Reusing an
 unrestricted development database would not meet this aggregate budget; the
 pilot needs a separate, bounded database.
@@ -48,7 +48,7 @@ Migration 011 installs an optional immutable pilot policy. The setup command
 requires a fresh work/top-up history and the matching custody identity:
 
 ```sh
-python3 tools/configure_pilot_v2.py --config '<pilot-limits.json>' --actor '<operator>'
+python3 tools/configure_pilot.py --config '<pilot-limits.json>' --actor '<operator>'
 ```
 
 The JSON contains `version: 1`, the explicit `api_origin`, `chain_id`, `token`,
@@ -85,10 +85,10 @@ a pilot database cannot submit to mainnet. Fresh reconciled custody and fee
 observers are mandatory for both reservations and first sends. Operators can
 inspect the durable limit and consumed attempts at `GET /api/v2/operator/pilot`.
 
-The ASGI factory is `pool_manager.pool_v2.service:application` with `--factory`.
-It reads the reviewable JSON path from `POOL_V2_SERVICE_CONFIG`, and database and
-operator secrets from protected `POOL_V2_DATABASE_DSN` and
-`POOL_V2_OPERATOR_TOKEN` environment configuration. Funds, work and settlement
+The ASGI factory is `openpool.service:application` with `--factory`.
+It reads the reviewable JSON path from `OPENPOOL_SERVICE_CONFIG`, and database and
+operator secrets from protected `OPENPOOL_DATABASE_DSN` and
+`OPENPOOL_OPERATOR_TOKEN` environment configuration. Funds, work and settlement
 default to disabled. Use loopback HTTPS plus an SSH tunnel for initial browser
 access, keeping API and database listeners private. The selected API origin must
 match the browser's origin and worker settings.

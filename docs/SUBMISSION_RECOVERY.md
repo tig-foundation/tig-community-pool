@@ -173,11 +173,11 @@ reclassifies an external write as unsent.
 ## Development entry points
 
 The database must first be migrated using the separate migration privilege.
-Provide `POOL_V2_DATABASE_DSN` for the pool database only. The coordinator
+Provide `OPENPOOL_DATABASE_DSN` for the pool database only. The coordinator
 entry point is:
 
 ```sh
-python3 tools/run_tig_v2.py --config /absolute/path/coordinator.json
+python3 tools/run_tig.py --config /absolute/path/coordinator.json
 ```
 
 `submission_timeout_seconds` (default 20) bounds each TIG write; a longer value
@@ -192,11 +192,11 @@ The JSON file includes `tig_api_url`, `pool_player_id`, `public_origin` (the
 member API's HTTPS origin), `submissions_enabled` and `new_work_enabled`.
 Both boolean flags default to false. Enabling new work requires enabled
 submissions and a public artifact origin. Only the submission service receives
-`POOL_V2_TIG_API_KEY` through its environment. The key is never included in
+`OPENPOOL_TIG_API_KEY` through its environment. The key is never included in
 response evidence, logs, member assignments or runtime containers. `--once`
 performs one cycle for development checks; it does not change the flags.
 
-The observer is `tools/observe_tig_v2.py`, with
+The observer is `tools/observe_tig.py`, with
 `--pool-player-id <configured-address>`. It needs no TIG API key. Neither entry
 point performs startup migrations.
 
@@ -226,7 +226,7 @@ Recorded read-only downloads verified these live artifacts:
 Both include AMD64 and ARM64 libraries; the GPU archive also includes PTX.
 The sources were TIG's public `get-binary-blob` endpoint, with the 307 redirect
 into the corresponding TIG GitHub artifact. The saved manifest is
-`tests/v2/fixtures/artifact-manifest.json`; the actual archives are temporary
+`tests/fixtures/artifact-manifest.json`; the actual archives are temporary
 local verification files, not committed binaries.
 
 `confirmed-verification-failure.json.gz` retains the complete compact records

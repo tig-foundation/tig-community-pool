@@ -97,7 +97,7 @@ than an additional blob payment. These distinctions follow the primary
 [Isthmus specification](https://specs.optimism.io/protocol/isthmus/exec-engine.html#fees)
 and [Jovian specification](https://specs.optimism.io/protocol/jovian/exec-engine.html#operator-fee).
 
-The recorded Base receipt in `tests/v2/fixtures/base-transaction.json` was read
+The recorded Base receipt in `tests/fixtures/base-transaction.json` was read
 from `https://mainnet.base.org` at finalized block 51,570,607. It exercises the
 actual Jovian receipt shape, L1 fee and DA footprint fields. It is public test
 evidence and is unrelated to any member payment. The transaction verifier also
@@ -142,14 +142,14 @@ direct-wallet mode needs its own recorded wallet action, nonce and cost
 accounting; delegation history must never be deleted.
 
 Deploy migration 014 before the application. Grant the restricted runtime
-`SELECT, INSERT` on `pool_v2.custody_authorization_payments`; existing custody-check
+`SELECT, INSERT` on `openpool.custody_authorization_payments`; existing custody-check
 permissions cover its new column. Recovery remains available while new funds
 actions are paused. A prior application will fail closed on delegated custody;
 do not downgrade or delete its recorded financial history to bypass verification.
 
 The recorded Base Sepolia fixture replays a finalized 0.05 TIG test withdrawal
 with its public signature, block, balances and trace; see
-[fixture provenance](../tests/v2/fixtures/README.md). Authorization processing
+[fixture provenance](../tests/fixtures/README.md). Authorization processing
 follows [EIP-7702](https://eips.ethereum.org/EIPS/eip-7702). The service still holds
 no signing key and has no transaction-sending RPC.
 

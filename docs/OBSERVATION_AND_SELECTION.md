@@ -27,7 +27,7 @@ head is not captured a second time in a newer format. A same-block conflict
 between a full-snapshot and a pool-scoped capture is resolved only under the
 `format-boundary-projection-v1` policy described there.
 
-`tools/observe_tig_v2.py` runs separately from the API and scheduler. Its capture
+`tools/observe_tig.py` runs separately from the API and scheduler. Its capture
 thread saves raw evidence to a local spool before a separate recorder thread
 touches PostgreSQL. A database outage, lock or recovery backlog cannot stop the
 capture thread. Immutable response records are content-addressed and compressed
@@ -54,11 +54,11 @@ unobserved block. Do not delete these records with ad hoc scripts;
 bounded-life evidence expires only through the
 [retention job](EVIDENCE_RETENTION.md).
 
-After separately applying the migrations, set `POOL_V2_DATABASE_DSN` in the
+After separately applying the migrations, set `OPENPOOL_DATABASE_DSN` in the
 service environment and run, for example:
 
 ```sh
-python3 tools/observe_tig_v2.py --collector primary \
+python3 tools/observe_tig.py --collector primary \
   --pool-player-id YOUR_POOL_ADDRESS \
   --spool /var/lib/community-pool/observations --launch-height YOUR_START_HEIGHT
 ```

@@ -134,7 +134,7 @@ Install all collector changes before pruning so writing-chunk pins protect
 captures during maintenance. The old deployed reader cannot read the new
 compact format; rollback must retain a reader that understands it.
 
-`tools/compact_evidence_v2.py` uses the admin DSN for bounded maintenance:
+`tools/compact_evidence.py` uses the admin DSN for bounded maintenance:
 
 1. Run with `--player-id` and `--limit` to add compact replacements for full
    snapshots. Original immutable block identities stay unchanged. Held blocks
@@ -177,7 +177,7 @@ metadata ordering does not change bundle credit or selection references.
 
 Migration 022 adds immutable `observation_conflict_resolutions` and the
 `unresolved_observation_conflicts` view. Runtime and observer roles have read
-access only. The admin tool `tools/resolve_ordering_conflict_v2.py` requires
+access only. The admin tool `tools/resolve_ordering_conflict.py` requires
 an explicit alert ID, conflicting capture ID, actor and reason. It validates
 both retained captures, checks record values and multiplicities, and rebuilds
 the conflicting v1 projection from the entire original network after permuting

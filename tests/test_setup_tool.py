@@ -11,7 +11,7 @@ COMMIT = 'a' * 40
 WORKER_COMMIT = 'b' * 40
 INSTALLER = b'# the worker installer\n'
 SETTINGS = """POOL_TAG=v1.0.0
-WORKER_TAG=mainnet-community-pool-worker-20261201
+WORKER_TAG=v1.0.0
 POOL_COMMIT={commit}
 POOL_HOST=testpool.example.org
 API_HOST=testpool-api.example.org
@@ -34,7 +34,7 @@ def load_tool():
 def fake_fetch(published=True):
     def fetch(url):
         if url.endswith('/info/refs?service=git-upload-pack'):
-            line = f'{WORKER_COMMIT} refs/tags/mainnet-community-pool-worker-20261201^{{}}\n' if published else ''
+            line = f'{WORKER_COMMIT} refs/tags/v1.0.0^{{}}\n' if published else ''
             return ('001e# service=git-upload-pack\n0000' + line).encode()
         if url.endswith('/tools/install_worker_v2.py'):
             return INSTALLER

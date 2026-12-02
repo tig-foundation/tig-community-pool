@@ -8,7 +8,7 @@ transaction registry. It preserves existing withdrawal attempts and outcomes.
 
 ## Observing the account
 
-`tools/observe_funding_v2.py` brackets the public `/get-player-data` response
+`tools/observe_funding.py` brackets the public `/get-player-data` response
 with two `/get-block` reads. The block and top-up policy must agree. The capture
 includes the exact available fee balance and positive top-up records. A new
 account may return `player: null` with no top-ups; that means zero fee credit.
@@ -20,8 +20,8 @@ benchmarker address to be the same. Both identities are frozen in the database
 under the same lock, whichever monitor initializes first.
 
 ```sh
-export POOL_V2_DATABASE_DSN='<runtime database connection>'
-python3 tools/observe_funding_v2.py \
+export OPENPOOL_DATABASE_DSN='<runtime database connection>'
+python3 tools/observe_funding.py \
   --api-url https://mainnet-api.tig.foundation \
   --player-id '<dedicated custody and benchmarker address>' \
   --spool '<persistent protocol funding archive>'
@@ -50,13 +50,13 @@ Getting the testnet dashboard API key may initialize the player after an earlier
 public read returned `player: null`. Always check the actual public fee balance;
 the documentation or an API key alone is not evidence of funds.
 
-Migration 010 and `tools/initialize_testnet_credit_v2.py` provide an explicit,
+Migration 010 and `tools/initialize_testnet_credit.py` provide an explicit,
 one-time setup operation for this credit. After migrating and binding the
 verified testnet custody identity, before accepting any work, run:
 
 ```sh
-export POOL_V2_DATABASE_DSN='<testnet pool database connection>'
-python3 tools/initialize_testnet_credit_v2.py \
+export OPENPOOL_DATABASE_DSN='<testnet pool database connection>'
+python3 tools/initialize_testnet_credit.py \
   --api-url https://testnet-api.tig.foundation \
   --player-id '<dedicated custody and benchmarker address>' \
   --actor '<operator identity>' \
@@ -132,7 +132,7 @@ disabled. These routes do not accept an arbitrary protocol balance assertion.
 ## Evidence and rollout limits
 
 The archived public fixture
-[`protocol-topup.json.gz`](../tests/v2/fixtures/protocol-topup.json.gz) contains
+[`protocol-topup.json.gz`](../tests/fixtures/protocol-topup.json.gz) contains
 a real TIG funding snapshot at height **1,351,384** and a verified **30 TIG**
 Base transfer. TIG identifies its event as index **443** of transaction
 `0x59afde3b553e55a3ede3d4a0133fa93c37dea707cd37f2c2cb821a2a65613c2b`.

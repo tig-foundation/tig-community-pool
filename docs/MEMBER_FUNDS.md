@@ -9,7 +9,7 @@ validated.
 ## Storage and accounting
 
 Use a **dedicated PostgreSQL database and credentials** for the pool. Pass its DSN
-explicitly to `pool_manager.pool_v2.database.Database`; call `migrate()` during
+explicitly to `openpool.database.Database`; call `migrate()` during
 controlled deployment, then `benchmarks.initialize_accounts()`. Importing the
 package reads no environment variable and starts no connection or task.
 Ordered migrations carry checksums and refuse changed or unknown versions.
@@ -126,13 +126,13 @@ Install into an isolated environment:
 
 ```sh
 python3 -m venv .venv
-.venv/bin/pip install -r tests/v2/requirements.txt
-POOL_V2_TEST_DSN='host=127.0.0.1 port=5432 user=postgres dbname=community_pool_test' \
-  .venv/bin/python -m unittest discover -s tests/v2 -v
+.venv/bin/pip install -r tests/requirements.txt
+OPENPOOL_TEST_DSN='host=127.0.0.1 port=5432 user=postgres dbname=community_pool_test' \
+  .venv/bin/python -m unittest discover -s tests -v
 ```
 
 Use a disposable database whose name ends in `_test`. The tests **drop and
-recreate only its `pool_v2` schema** between scenarios. Never point this variable
+recreate only its `openpool` schema** between scenarios. Never point this variable
 at a deployed database. Hosted CI provisions its own PostgreSQL service and
 sets the DSN, so funds tests cannot silently skip there.
 

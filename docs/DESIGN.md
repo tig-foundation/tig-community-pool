@@ -113,7 +113,7 @@ The deployed protocol and captured responses establish the adapter contract: the
 
 ## 5. Target architecture and code ownership
 
-The pool core is the `pool_manager.pool_v2` package, with PostgreSQL as the durable authority. Keep HTTP handling, protocol observation, and background work in separate processes so a slow API request or payout calculation cannot stop benchmark progress.
+The pool core is the `openpool` package, with PostgreSQL as the durable authority. Keep HTTP handling, protocol observation, and background work in separate processes so a slow API request or payout calculation cannot stop benchmark progress.
 
 ```mermaid
 flowchart LR
@@ -130,7 +130,7 @@ flowchart LR
     Network --> Chain
 ```
 
-The main modules under `pool_manager/pool_v2/`:
+The main modules under `openpool/`:
 
 | Module | Responsibility |
 |---|---|

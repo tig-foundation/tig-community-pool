@@ -125,13 +125,13 @@ session storage, and desktop/mobile layouts. CI installs the pinned browser and
 requires this test. Local invocation:
 
 ```sh
-python3 -m pip install -r tests/v2/requirements.txt
+python3 -m pip install -r tests/requirements.txt
 python3 -m playwright install --with-deps --only-shell chromium
-POOL_V2_BROWSER_TESTS=1 POOL_V2_TEST_DSN='<isolated database ending in _test>' \
-  python3 -m unittest discover -s tests/v2 -p test_dashboard_browser.py -v
+OPENPOOL_BROWSER_TESTS=1 OPENPOOL_TEST_DSN='<isolated database ending in _test>' \
+  python3 -m unittest discover -s tests -p test_dashboard_browser.py -v
 ```
 
-Set `POOL_V2_BROWSER_ARTIFACTS` to a local directory to save desktop and mobile
+Set `OPENPOOL_BROWSER_ARTIFACTS` to a local directory to save desktop and mobile
 screenshots using fixture accounts only. Never run this test against a deployed
 pool database: it deliberately recreates its isolated test schema.
 

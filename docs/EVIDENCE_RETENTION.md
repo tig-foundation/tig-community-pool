@@ -51,7 +51,7 @@ What never expires, whatever the cap:
 
 ## How a run works
 
-`tools/retain_evidence_v2.py` runs daily after the verified backup, with the
+`tools/retain_evidence.py` runs daily after the verified backup, with the
 admin DSN. It:
 
 1. Reads the recovery host's `latest.json` as the backup proof; the backup
@@ -60,7 +60,7 @@ admin DSN. It:
    the capture cutoff that the policy, settlement, credit coverage and backup
    coverage all allow. Floors are stored in `retention_floors` and can only
    advance.
-3. Inside a session flagged `pool_v2.retention`, tombstones block manifests
+3. Inside a session flagged `openpool.retention`, tombstones block manifests
    under the floor, removes chunks that only expired captures referenced,
    blanks report, funding, custody and network reference payloads under their
    floors, and prunes
@@ -81,20 +81,20 @@ Chunk removal uses `chunk_last_ref`, maintained by the block observer: a row
 holds the last block height that referenced a chunk the newest block no longer
 references. A chunk with a row at or below the block floor is referenced only
 by expired captures. On a database recorded before migration 018, run
-`tools/retain_evidence_v2.py --initialize-chunk-index` once; it bounds every
+`tools/retain_evidence.py --initialize-chunk-index` once; it bounds every
 chunk the newest block does not reference by that block's height, so such
 chunks expire only once every block up to it has.
 
 ## Deployment
 
 1. Apply migrations 018 and 019 with the admin role, then apply
-   `deploy/v2-mainnet/grant-runtime-observer-privileges.sql`: the observer and
+   `deploy/templates/grant-runtime-observer-privileges.sql`: the observer and
    runtime roles need the chunk index and may read the floors and runs. Apply
    the grants immediately after the migration: until they are applied the
    recorder refuses every block, and the spool replays them afterwards.
-2. Run `tools/retain_evidence_v2.py --initialize-chunk-index` once, before any
+2. Run `tools/retain_evidence.py --initialize-chunk-index` once, before any
    retention run, while the observer is the only writer.
-3. Install `innopoolv2mainnet-retention.service` and `.timer` with
+3. Install `openpool-retention.service` and `.timer` with
    `retention.env` (admin DSN) and a backup proof. The primary fetches the
    recovery host's `latest.json` through a dedicated key whose only permitted
    command on that host is printing the file.

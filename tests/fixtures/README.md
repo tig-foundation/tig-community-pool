@@ -9,7 +9,7 @@ the consecutive-block validation result and report counts.
 `token-network.json` is a separate read-only JSON-RPC observation of the RPC
 and token advertised in the first captured block. Its mismatched advertised
 and actual chain IDs are intentional evidence, not a fixture transcription
-error. See [the validation report](../../../docs/PROTOCOL_VALIDATION.md).
+error. See [the validation report](../../docs/PROTOCOL_VALIDATION.md).
 
 Fixtures exercise the observed deployment's response shapes. They do not
 provide historical inputs for a subsequently launched pool, establish
@@ -20,7 +20,7 @@ internal member ownership, or authorize payouts.
 It includes the raw transaction, receipt and header for exact fee-model tests.
 The transaction verifier independently confirmed its canonical inclusion and
 finality. No test withdrawal was submitted. See
-[withdrawal implementation notes](../../../docs/WITHDRAWALS.md).
+[withdrawal implementation notes](../../docs/WITHDRAWALS.md).
 # Custody observation
 
 `custody-block-51572936.json.gz` contains 22 read-only public Base RPC responses

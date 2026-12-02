@@ -1,6 +1,6 @@
 # Member benchmark protocol 2.0
 
-This contract pairs `pool_manager.pool_v2` with the `worker_v2` reference
+This contract pairs `openpool` with the `worker_v2` reference
 client in the separate worker repository and with compatible member-managed
 masters. Members may distribute a benchmark's nonce computation
 across their own compatible machines and return one complete result. They manage

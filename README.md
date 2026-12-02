@@ -8,6 +8,10 @@ on Base, settles each round's rewards with equal credit per qualifying bundle,
 and pays operator-reviewed withdrawals. Every movement of money is a balanced,
 append-only journal, and nothing is spent beyond an operator-recorded cap.
 
+The software is called openpool. Each pool chooses the name its members see
+with the `POOL_NAME` setting, which is Community Pool unless changed (see
+[docs/BRANDING.md](docs/BRANDING.md)).
+
 The system is two repositories: this one, the pool, and the
 [member worker](https://github.com/tig-foundation/tig-community-pool-worker),
 which members install from the pool's Join page. A deployment is two hosts.
@@ -110,10 +114,12 @@ Design and money:
 
 | Path | Contents |
 |---|---|
-| `pool_manager/pool_v2/` | The pool: API and website, coordinator, collectors, ledger, settlement, controls, migrations |
-| `tools/` | Operations scripts run by the systemd units: collectors, coordinator, backups, health checks, retention, conflict resolution |
-| `deploy/v2-mainnet/` | systemd unit, nginx and configuration templates for a two-host deployment |
-| `tests/v2/` | The test suite, which is the specification for the money and protocol behaviour |
+| `openpool/` | The pool: API and website, coordinator, collectors, ledger, settlement, controls, migrations |
+| `tools/` | Operations scripts run by the Docker stack or the systemd units: collectors, coordinator, backups, health checks, retention, conflict resolution |
+| `deploy/compose/` | The Docker Compose stack and its `pool-compose` command |
+| `deploy/templates/` | Settings, nginx and database permission templates |
+| `deploy/systemd/` | systemd units for a two-host deployment without Docker |
+| `tests/` | The test suite, which is the specification for the money and protocol behaviour |
 | `docs/` | Operator, member and design documentation |
 
 ## Development
@@ -121,8 +127,8 @@ Design and money:
 Python 3.12 and PostgreSQL 18. See [CONTRIBUTING.md](CONTRIBUTING.md) for the
 test setup, the branch policy and the rules for changes that touch money or
 the member protocol. Security reports follow [SECURITY.md](SECURITY.md).
-Releases are fixed tags; `release/v2` points at the pool commit production
-serves and `main` is the integration branch.
+Releases are fixed tags with plain version numbers, such as `v1.0.0`. `main` is
+the integration branch.
 
 ## Status
 

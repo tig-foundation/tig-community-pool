@@ -15,13 +15,13 @@ The guide has two stages:
    the pool on for members.
 
 > [!IMPORTANT]
-> **This guide needs a pool release that includes the Docker setup** (the
-> files `Dockerfile`, `deploy/compose/compose.yml` and
-> `deploy/compose/pool-compose`, and the tools `migrate_v2.py`,
-> `install_web_assets_v2.py` and `setup_v2.py`). Release
-> `mainnet-community-pool-20261120` doesn't include them. Step 1 shows where
-> the release's tag goes; Step 4 stops with a clear error if the tag is too
-> old.
+> **This guide needs an openpool release**: one that includes the Docker
+> setup (the files `Dockerfile`, `deploy/compose/compose.yml` and
+> `deploy/compose/pool-compose`, and the tools `migrate.py`,
+> `install_web_assets.py` and `setup.py`). Earlier releases, such as
+> `mainnet-community-pool-20261120`, don't include them and use the pool's
+> older names. Step 1 shows where the release's tag goes; Step 4 stops with a
+> clear error if the tag is too old.
 
 ## Contents
 
@@ -31,7 +31,6 @@ The guide has two stages:
 | [What changes compared with mainnet](#what-changes-compared-with-mainnet) | The network values that differ from mainnet |
 | [How the pool runs in Docker](#how-the-pool-runs-in-docker) | The containers, the folders, and how they fit together |
 | [What you will need](#what-you-will-need) | The server, domain, wallet and test ETH |
-| [Names in this guide that say "mainnet"](#names-in-this-guide-that-say-mainnet) | Why folder names still say "mainnet" |
 | [What this guide doesn't cover for a production pool](#what-this-guide-doesnt-cover-for-a-production-pool) | Parts a production pool needs that this guide leaves out |
 | **[Stage 1: prepare](#stage-1-prepare)** | **Nothing runs until Stage 2** |
 | [Step 1](#step-1-decide-the-pools-settings) | Choose the release, network, web addresses, wallet and operator name, write them into the settings file, and get the TIG API key |
@@ -97,7 +96,7 @@ networks on 13 November 2026:
 | Chain ID (a number that identifies each blockchain, so a transfer meant for one can't be replayed on another) | `8453` | `84532` |
 | TIG token contract (the program on the blockchain that keeps the TIG balances) | `0x0c03ce270b4826ec62e7dd007f0b716068639f7b` | `0x3366feee9bbe5b830df9e1fa743828732b13959a` |
 | Blockchain access point (an "RPC" endpoint: a public server the pool asks to read the blockchain) | `https://base-rpc.publicnode.com` | `https://sepolia.base.org` for the custody collector, `https://base-sepolia-rpc.publicnode.com` for the API |
-| Free fee credit for a new pool account | none | 10 test TIG, recorded once with `tools/initialize_testnet_credit_v2.py` |
+| Free fee credit for a new pool account | none | 10 test TIG, recorded once with `tools/initialize_testnet_credit.py` |
 
 The test TIG token reports 18 decimal places, the same as real TIG.
 
@@ -148,9 +147,9 @@ yourself lives in folders on the server; each container is given
 
 | Folder | Holds |
 |---|---|
-| `/root/innopool-deploy.env` | Your settings (Step 1). Docker Compose reads it too |
-| `/etc/innopool-v2-mainnet/` | The settings files, passwords, certificate and nginx's settings. The pool's setup command writes most of them (Step 7) |
-| `/opt/innopool-v2-mainnet/` | The pool's code and the files the images are built from |
+| `/root/openpool-deploy.env` | Your settings (Step 1). Docker Compose reads it too |
+| `/etc/openpool/` | The settings files, passwords, certificate and nginx's settings. The pool's setup command writes most of them (Step 7) |
+| `/opt/openpool/` | The pool's code and the files the images are built from |
 
 What the pool writes itself lives in **volumes**: storage areas Docker looks
 after, kept in `/var/lib/docker/volumes/`. You create them once, in Step 9.
@@ -160,12 +159,12 @@ a new, empty one. They stay when containers are replaced:
 
 | Volume | Holds |
 |---|---|
-| `tigcomm-pool_db-data` | The practice database's files (**testnet only**) |
-| `tigcomm-pool_spool-blocks`, `…_spool-reports`, `…_spool-funding`, `…_spool-custody` | Each collector's **spool**: a raw copy of everything it reads from TIG and Base Sepolia, saved before it goes into the database |
-| `tigcomm-pool_spool-starter-credit` | The evidence for testnet's free fee credit (Step 16) |
-| `tigcomm-pool_web` | The website's style and script files, every release's |
+| `openpool_db-data` | The practice database's files (**testnet only**) |
+| `openpool_spool-blocks`, `…_spool-reports`, `…_spool-funding`, `…_spool-custody` | Each collector's **spool**: a raw copy of everything it reads from TIG and Base Sepolia, saved before it goes into the database |
+| `openpool_spool-starter-credit` | The evidence for testnet's free fee credit (Step 16) |
+| `openpool_web` | The website's style and script files, every release's |
 
-The pool's image has its own account, `tigcomm`, which every pool program
+The pool's image has its own account, `openpool`, which every pool program
 runs as, so the server needs no account for the pool. The programs can't
 change anything inside their containers, and each collector may write only
 to its own spool volume. nginx can reach the API and nothing else.
@@ -195,15 +194,6 @@ that uses it.
 Use a server that doesn't already run nginx or anything else on ports 80 and
 443, such as a pool installed without Docker: the pool's nginx container
 needs both.
-
-## Names in this guide that say "mainnet"
-
-The pool's ready-made setup files were written for mainnet. They put files in
-folders such as `/etc/innopool-v2-mainnet`, and the database is called
-`innopool_v2_mainnet`. This guide **keeps those names** even though this is a
-testnet pool. They are only labels. What makes this a testnet pool is the
-network settings in the table above, not the names. (The images and the
-stack are already called `tigcomm-pool`, the pool's newer name.)
 
 ## What this guide doesn't cover for a production pool
 
@@ -252,7 +242,7 @@ here costs nothing: correct the file and carry on. Do the steps in order.
 ## Step 1: decide the pool's settings
 
 Everything you choose yourself goes into one small settings file,
-`/root/innopool-deploy.env`, before anything is installed. Later steps read
+`/root/openpool-deploy.env`, before anything is installed. Later steps read
 it, so you only type each value once, and the pool's setup command (Step 7)
 writes every other settings file from it. Two later steps also add lines to
 it themselves, for values they work out: the release's commit in Step 4, and
@@ -262,8 +252,8 @@ the two start heights in Step 10. You don't edit those.
 **release tag**: a fixed name the developers gave to a tested version, so
 that every pool running a tag runs exactly the same code. Use the pool tag of
 a release that includes the Docker setup (see the note at the top), and the
-worker tag released with it. The tags say "mainnet", but the same code runs
-on testnet.
+worker tag released with it. Tags are plain version numbers, such as
+`v1.0.0`, and the same release runs on testnet and mainnet.
 
 **2. Two web addresses.** The pool needs one address for its website, which
 members and you open in a browser, and one for its **API**, the address
@@ -322,7 +312,7 @@ lower case; put your address in place of the example:
 echo '0xPASTE_YOUR_POOL_WALLET_ADDRESS_HERE' | tr A-F a-f
 ```
 
-Add these lines to `/root/innopool-deploy.env` (a new file), with your
+Add these lines to `/root/openpool-deploy.env` (a new file), with your
 values in the first eight:
 
 ```text
@@ -336,8 +326,8 @@ OPENING_REASON="Operator funds held by the new pool wallet at launch"
 POOL_NAME="Community Pool"
 NETWORK=testnet
 RUNTIME_VERSION=0.0.8
-POOL_CONFIG_DIR=/etc/innopool-v2-mainnet
-EXTRA_COMPOSE_FILE=/opt/innopool-v2-mainnet/testnet-db/compose.testnet-db.yml
+POOL_CONFIG_DIR=/etc/openpool
+EXTRA_COMPOSE_FILE=/opt/openpool/testnet-db/compose.testnet-db.yml
 ```
 
 | Line | What it is |
@@ -359,7 +349,7 @@ those characters would break things. Then make the file readable by root
 only:
 
 ```sh
-chmod 0600 /root/innopool-deploy.env
+chmod 0600 /root/openpool-deploy.env
 ```
 
 **The runtime version** decides which version of each challenge's official
@@ -394,7 +384,7 @@ In the browser:
 3. Copy the API key with the copy icon next to it and put it in your
    password manager. Treat it like a password: anyone who has it can submit
    benchmarks as your pool. It goes into its own file in Step 7, **not**
-   into `/root/innopool-deploy.env`.
+   into `/root/openpool-deploy.env`.
 
 Connecting also gives the pool wallet testnet's free 10 TIG fee credit,
 which the pool records in Step 16. Until then, **don't top up** the fee
@@ -403,7 +393,7 @@ balance on TIG's dashboard (the **Top-Up TIG** / **Burn Tokens** buttons).
 **Check:**
 
 ```sh
-cat /root/innopool-deploy.env
+cat /root/openpool-deploy.env
 ```
 
 It should show your twelve lines. The wallet should be `0x` followed by 40
@@ -433,32 +423,32 @@ one, and Docker creates the storage for the pool's data itself (see
 [How the pool runs in Docker](#how-the-pool-runs-in-docker)). This step only
 creates the folders for what you write yourself:
 
-- `/etc/innopool-v2-mainnet` for the settings and passwords, which only root
+- `/etc/openpool` for the settings and passwords, which only root
   can open. Docker gives each container just the files it needs. `tls/` will
   hold the certificate, and `nginx/` nginx's settings;
-- `/opt/innopool-v2-mainnet` for the pool's code and the practice database's
+- `/opt/openpool` for the pool's code and the practice database's
   image files.
 
 ```sh
-install -d -m 0700 /etc/innopool-v2-mainnet /etc/innopool-v2-mainnet/tls
-install -d -m 0755 /etc/innopool-v2-mainnet/nginx
-install -d -m 0755 /opt/innopool-v2-mainnet /opt/innopool-v2-mainnet/src /opt/innopool-v2-mainnet/releases
+install -d -m 0700 /etc/openpool /etc/openpool/tls
+install -d -m 0755 /etc/openpool/nginx
+install -d -m 0755 /opt/openpool /opt/openpool/src /opt/openpool/releases
 ```
 
 **Check:**
 
 ```sh
-ls -ld /etc/innopool-v2-mainnet /etc/innopool-v2-mainnet/* /opt/innopool-v2-mainnet/*
+ls -ld /etc/openpool /etc/openpool/* /opt/openpool/*
 ```
 
 Expected:
 
 ```
-drwx------ 4 root root ... /etc/innopool-v2-mainnet
-drwxr-xr-x 2 root root ... /etc/innopool-v2-mainnet/nginx
-drwx------ 2 root root ... /etc/innopool-v2-mainnet/tls
-drwxr-xr-x 2 root root ... /opt/innopool-v2-mainnet/releases
-drwxr-xr-x 2 root root ... /opt/innopool-v2-mainnet/src
+drwx------ 4 root root ... /etc/openpool
+drwxr-xr-x 2 root root ... /etc/openpool/nginx
+drwx------ 2 root root ... /etc/openpool/tls
+drwxr-xr-x 2 root root ... /opt/openpool/releases
+drwxr-xr-x 2 root root ... /opt/openpool/src
 ```
 
 ## Step 4: download the pool's code and build its image
@@ -468,9 +458,9 @@ image** from the exact, tested version named by the pool tag you chose in
 Step 1. Every pool program runs from this one image.
 
 The image is named after the version's unique ID (its **commit**), for
-example `tigcomm-pool:15be04d1…`, and contains exactly what the tag names,
+example `openpool:15be04d1…`, and contains exactly what the tag names,
 nothing from the rest of the download. A copy of the same version is also
-unpacked into its own folder under `/opt/innopool-v2-mainnet/releases/`, for
+unpacked into its own folder under `/opt/openpool/releases/`, for
 the stack file the pool runs from.
 
 The release also brings the stack's own command, **`pool-compose`**, which
@@ -487,17 +477,17 @@ takes a few minutes the first time, while Docker downloads Python and the
 pool's add-ons.
 
 ```sh
-. /root/innopool-deploy.env
-P=/opt/innopool-v2-mainnet/src/pool
+. /root/openpool-deploy.env
+P=/opt/openpool/src/pool
 git clone https://github.com/tig-foundation/tig-community-pool.git $P
 
 POOL_COMMIT=$(git -C $P rev-list -n1 "$POOL_TAG")
-REL=/opt/innopool-v2-mainnet/releases/$POOL_COMMIT
+REL=/opt/openpool/releases/$POOL_COMMIT
 install -d -m 0755 "$REL"
 git -C $P archive "$POOL_TAG" | tar -x -C "$REL"
-git -C $P archive "$POOL_TAG" | docker build --build-arg POOL_COMMIT="$POOL_COMMIT" -t "tigcomm-pool:$POOL_COMMIT" -
+git -C $P archive "$POOL_TAG" | docker build --build-arg POOL_COMMIT="$POOL_COMMIT" -t "openpool:$POOL_COMMIT" -
 install -m 0700 "$REL/deploy/compose/pool-compose" /usr/local/sbin/pool-compose
-echo "POOL_COMMIT=$POOL_COMMIT" >> /root/innopool-deploy.env
+echo "POOL_COMMIT=$POOL_COMMIT" >> /root/openpool-deploy.env
 ```
 
 If the build stops at once with `failed to read dockerfile` or `Dockerfile:
@@ -512,10 +502,10 @@ own commit, the pool's add-ons load inside it, and the stack's command is in
 place:
 
 ```sh
-. /root/innopool-deploy.env
-tail -n 1 /root/innopool-deploy.env
-docker run --rm tigcomm-pool:$POOL_COMMIT cat BUILD_COMMIT
-docker run --rm tigcomm-pool:$POOL_COMMIT python -c 'import psycopg2, fastapi, uvicorn, blake3, eth_account; print("add-ons ok")'
+. /root/openpool-deploy.env
+tail -n 1 /root/openpool-deploy.env
+docker run --rm openpool:$POOL_COMMIT cat BUILD_COMMIT
+docker run --rm openpool:$POOL_COMMIT python -c 'import psycopg2, fastapi, uvicorn, blake3, eth_account; print("add-ons ok")'
 command -v pool-compose
 ```
 
@@ -537,16 +527,16 @@ them **roles**), each with its own password and its own job:
 
 | Login | Used by | Allowed to |
 |---|---|---|
-| `innopool_owner` | The `init` job, and you, when setting up or upgrading | Create and change the database's tables. It owns the database |
-| `innopool_runtime` | The pool's six programs, all day | Read and write records, but not change the tables' layout or rewrite history |
-| `innopool_observer` | Health checks and the report replay tool | Read records, and record reports the pool has already saved. None of the six programs uses it |
+| `openpool_owner` | The `init` job, and you, when setting up or upgrading | Create and change the database's tables. It owns the database |
+| `openpool_runtime` | The pool's six programs, all day | Read and write records, but not change the tables' layout or rewrite history |
+| `openpool_observer` | Health checks and the report replay tool | Read records, and record reports the pool has already saved. None of the six programs uses it |
 
 Splitting them up means the pool's everyday programs can't damage the
 database's structure, even if one of them misbehaves.
 
 This step makes all four passwords at random, before the database exists.
 The practice database reads them from these files the first time it starts.
-Each goes into its own file in `/etc/innopool-v2-mainnet/` that only root
+Each goes into its own file in `/etc/openpool/` that only root
 can read:
 
 | File | Holds |
@@ -557,20 +547,20 @@ can read:
 
 A **DSN** ("data source name") is one line with everything a program needs to
 connect to the database, in the form
-`postgresql://login:password@db:5432/innopool_v2_mainnet`. `db` is the
+`postgresql://login:password@db:5432/openpool`. `db` is the
 practice database's name inside the stack; the pool's containers find it by
 that name. Setup (Step 7) copies the DSNs into the pool's settings, so you
 never type a password yourself.
 
 <!-- testnet-only -->
 ```sh
-E=/etc/innopool-v2-mainnet
+E=/etc/openpool
 umask 077
 for name in postgres-superuser owner runtime observer; do
   openssl rand -hex 24 > $E/$name-password
 done
 for name in owner runtime observer; do
-  echo "postgresql://innopool_$name:$(cat $E/$name-password)@db:5432/innopool_v2_mainnet" > $E/$name-dsn
+  echo "postgresql://openpool_$name:$(cat $E/$name-password)@db:5432/openpool" > $E/$name-dsn
 done
 umask 022
 ```
@@ -589,21 +579,21 @@ database in the stack:
 
 <!-- testnet-only -->
 ```sh
-ls -l /etc/innopool-v2-mainnet/*-password /etc/innopool-v2-mainnet/*-dsn
-cut -d@ -f2 /etc/innopool-v2-mainnet/runtime-dsn
+ls -l /etc/openpool/*-password /etc/openpool/*-dsn
+cut -d@ -f2 /etc/openpool/runtime-dsn
 ```
 
 Expected:
 
 ```
--rw------- 1 root root ... /etc/innopool-v2-mainnet/observer-dsn
--rw------- 1 root root ... /etc/innopool-v2-mainnet/observer-password
--rw------- 1 root root ... /etc/innopool-v2-mainnet/owner-dsn
--rw------- 1 root root ... /etc/innopool-v2-mainnet/owner-password
--rw------- 1 root root ... /etc/innopool-v2-mainnet/postgres-superuser-password
--rw------- 1 root root ... /etc/innopool-v2-mainnet/runtime-dsn
--rw------- 1 root root ... /etc/innopool-v2-mainnet/runtime-password
-db:5432/innopool_v2_mainnet
+-rw------- 1 root root ... /etc/openpool/observer-dsn
+-rw------- 1 root root ... /etc/openpool/observer-password
+-rw------- 1 root root ... /etc/openpool/owner-dsn
+-rw------- 1 root root ... /etc/openpool/owner-password
+-rw------- 1 root root ... /etc/openpool/postgres-superuser-password
+-rw------- 1 root root ... /etc/openpool/runtime-dsn
+-rw------- 1 root root ... /etc/openpool/runtime-password
+db:5432/openpool
 ```
 
 ## Step 6: the practice database's image
@@ -647,19 +637,19 @@ the image:
 - has a command, `apply-testnet-grants`, which the `db-grants` job runs on
   every start after the tables are updated. It sets what each login may do.
 
-Its data is kept in a Docker volume, `tigcomm-pool_db-data`, so it survives
+Its data is kept in a Docker volume, `openpool_db-data`, so it survives
 the container being restarted or replaced.
 
 All the files go into one folder; create it first:
 
 <!-- testnet-only -->
 ```sh
-install -d -m 0755 /opt/innopool-v2-mainnet/testnet-db
+install -d -m 0755 /opt/openpool/testnet-db
 ```
 
 ### Part 1: the image's files
 
-Create each of these files in `/opt/innopool-v2-mainnet/testnet-db/`, with
+Create each of these files in `/opt/openpool/testnet-db/`, with
 the contents shown.
 
 `Dockerfile`, the recipe for the image. It takes one file from the pool's
@@ -686,12 +676,12 @@ permissions always match that release's tables.
 #     migrations, which sets what each login may do.
 #
 # Build it after the pool image, from this folder:
-#   docker build --build-arg POOL_COMMIT=<full commit> -t tigcomm-pool-testnet-db:<commit> .
+#   docker build --build-arg POOL_COMMIT=<full commit> -t openpool-testnet-db:<commit> .
 
 # The release's own grant file comes from the pool image of the same commit,
 # so the permissions always match that release's tables.
 ARG POOL_COMMIT
-FROM tigcomm-pool:${POOL_COMMIT} AS release
+FROM openpool:${POOL_COMMIT} AS release
 
 FROM postgres:18.4-trixie@sha256:a02db8cac496f15b094798a38254f14d6e00741f709360e5e00bb6668ea31636
 ARG POOL_COMMIT
@@ -699,9 +689,9 @@ LABEL org.opencontainers.image.title="Community Pool TESTNET practice database" 
       org.opencontainers.image.description="TESTNET ONLY. Never use for a production pool." \
       org.opencontainers.image.revision=${POOL_COMMIT}
 
-COPY logins.sql base-grants.sql /usr/local/share/innopool-testnet/
-COPY --from=release /opt/innopool-v2-mainnet/releases/${POOL_COMMIT}/deploy/v2-mainnet/grant-runtime-observer-privileges.sql \
-     /usr/local/share/innopool-testnet/
+COPY logins.sql base-grants.sql /usr/local/share/openpool-testnet/
+COPY --from=release /opt/openpool/releases/${POOL_COMMIT}/deploy/templates/grant-runtime-observer-privileges.sql \
+     /usr/local/share/openpool-testnet/
 COPY --chmod=0755 testnet-entrypoint.sh apply-testnet-grants /usr/local/bin/
 COPY --chmod=0755 10-pool-logins.sh /docker-entrypoint-initdb.d/
 
@@ -758,7 +748,7 @@ psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname postgres \
     -v owner_password="$POOL_OWNER_PASSWORD" \
     -v runtime_password="$POOL_RUNTIME_PASSWORD" \
     -v observer_password="$POOL_OBSERVER_PASSWORD" \
-    -f /usr/local/share/innopool-testnet/logins.sql
+    -f /usr/local/share/openpool-testnet/logins.sql
 ```
 
 `logins.sql`, the database and its three logins. `:'owner_password'` and the
@@ -768,16 +758,16 @@ no password is written in this file:
 <!-- testnet-only -->
 ```sql
 -- TESTNET ONLY. The pool's database and its three logins; passwords are filled in by 10-pool-logins.sh.
-CREATE ROLE innopool_owner    LOGIN PASSWORD :'owner_password';
-CREATE ROLE innopool_runtime  LOGIN PASSWORD :'runtime_password';
-CREATE ROLE innopool_observer LOGIN PASSWORD :'observer_password';
-CREATE DATABASE innopool_v2_mainnet OWNER innopool_owner;
-REVOKE ALL ON DATABASE innopool_v2_mainnet FROM PUBLIC;
-GRANT CONNECT ON DATABASE innopool_v2_mainnet TO innopool_runtime, innopool_observer;
+CREATE ROLE openpool_owner    LOGIN PASSWORD :'owner_password';
+CREATE ROLE openpool_runtime  LOGIN PASSWORD :'runtime_password';
+CREATE ROLE openpool_observer LOGIN PASSWORD :'observer_password';
+CREATE DATABASE openpool OWNER openpool_owner;
+REVOKE ALL ON DATABASE openpool FROM PUBLIC;
+GRANT CONNECT ON DATABASE openpool TO openpool_runtime, openpool_observer;
 ```
 
-`base-grants.sql`, what the everyday login (`innopool_runtime`) and the
-observer login (`innopool_observer`) may do with the older tables. The newer
+`base-grants.sql`, what the everyday login (`openpool_runtime`) and the
+observer login (`openpool_observer`) may do with the older tables. The newer
 ones are covered by the release's own permission file, applied straight
 after it. Some records, like the pool's spending limits and the list of
 applied migrations, can be read by the programs but only changed by the
@@ -785,24 +775,24 @@ owner:
 
 <!-- testnet-only -->
 ```sql
--- TESTNET ONLY. Base permissions for the pool's logins (the guide's innopool-base-grants.sql).
-GRANT USAGE ON SCHEMA pool_v2 TO innopool_runtime, innopool_observer;
-GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA pool_v2 TO innopool_runtime, innopool_observer;
-GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA pool_v2 TO innopool_runtime, innopool_observer;
+-- TESTNET ONLY. Base permissions for the pool's logins.
+GRANT USAGE ON SCHEMA openpool TO openpool_runtime, openpool_observer;
+GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA openpool TO openpool_runtime, openpool_observer;
+GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA openpool TO openpool_runtime, openpool_observer;
 -- Owner-only records; services may read them.
 REVOKE INSERT, UPDATE, DELETE ON TABLE
-    pool_v2.schema_migrations, pool_v2.pilot_limits, pool_v2.pilot_phases,
-    pool_v2.observation_gap_waivers, pool_v2.missing_block_policies,
-    pool_v2.retention_floors, pool_v2.retention_runs,
-    pool_v2.protocol_opening_credits, pool_v2.mainnet_protocol_opening_credits
-  FROM innopool_runtime, innopool_observer;
+    openpool.schema_migrations, openpool.pilot_limits, openpool.pilot_phases,
+    openpool.observation_gap_waivers, openpool.missing_block_policies,
+    openpool.retention_floors, openpool.retention_runs,
+    openpool.protocol_opening_credits, openpool.mainnet_protocol_opening_credits
+  FROM openpool_runtime, openpool_observer;
 -- Tables from migration 018 on get exactly what the release's grant file gives them.
 REVOKE ALL ON TABLE
-    pool_v2.chunk_last_ref, pool_v2.reservation_binaries, pool_v2.compact_block_copies,
-    pool_v2.verified_binaries, pool_v2.reference_captures, pool_v2.spending_caps
-  FROM innopool_runtime, innopool_observer;
-REVOKE UPDATE, DELETE ON TABLE pool_v2.runtime_images FROM innopool_runtime, innopool_observer;
-REVOKE INSERT ON TABLE pool_v2.runtime_images FROM innopool_observer;
+    openpool.chunk_last_ref, openpool.reservation_binaries, openpool.compact_block_copies,
+    openpool.verified_binaries, openpool.reference_captures, openpool.spending_caps
+  FROM openpool_runtime, openpool_observer;
+REVOKE UPDATE, DELETE ON TABLE openpool.runtime_images FROM openpool_runtime, openpool_observer;
+REVOKE INSERT ON TABLE openpool.runtime_images FROM openpool_observer;
 ```
 
 `apply-testnet-grants`, the command the `db-grants` job runs. It logs in as
@@ -813,7 +803,7 @@ the owner, with the DSN from `owner.env`:
 #!/bin/sh
 # TESTNET ONLY. Sets what the pool's everyday and observer logins may do with
 # each table: the base list, then the release's own grant file. Run as the
-# database owner (POOL_V2_DATABASE_DSN from owner.env) after the migrations,
+# database owner (OPENPOOL_DATABASE_DSN from owner.env) after the migrations,
 # and again after each upgrade. Safe to repeat.
 set -eu
 
@@ -821,7 +811,7 @@ if [ "${CHAIN_ID:-}" != 84532 ]; then
     echo "refusing: CHAIN_ID is '${CHAIN_ID:-}', not 84532 (Base Sepolia). This is for testnet only." >&2
     exit 1
 fi
-dsn=${POOL_V2_DATABASE_DSN:?POOL_V2_DATABASE_DSN must name the database owner login}
+dsn=${OPENPOOL_DATABASE_DSN:?OPENPOOL_DATABASE_DSN must name the database owner login}
 
 # Split postgresql://login:password@host:port/database into libpq's own
 # variables, so the password never appears on a command line (visible in ps).
@@ -836,7 +826,7 @@ PGPORT=${address##*:}
 PGDATABASE=${location#*/}
 export PGUSER PGPASSWORD PGHOST PGPORT PGDATABASE
 
-share=/usr/local/share/innopool-testnet
+share=/usr/local/share/openpool-testnet
 psql -v ON_ERROR_STOP=1 --quiet -f "$share/base-grants.sql" -f "$share/grant-runtime-observer-privileges.sql"
 echo "testnet permissions applied"
 ```
@@ -845,7 +835,7 @@ echo "testnet permissions applied"
 
 This file adds the practice database and the `db-grants` job to the stack,
 and makes the pool's programs wait until the permissions are set. Create
-`/opt/innopool-v2-mainnet/testnet-db/compose.testnet-db.yml` with this in it:
+`/opt/openpool/testnet-db/compose.testnet-db.yml` with this in it:
 
 <!-- testnet-only -->
 ```yaml
@@ -856,7 +846,7 @@ and makes the pool's programs wait until the permissions are set. Create
 # its DSN files at the database its operator runs.
 
 x-testnet-db: &testnet-db
-  image: tigcomm-pool-testnet-db:${POOL_COMMIT:?POOL_COMMIT is not set}
+  image: openpool-testnet-db:${POOL_COMMIT:?POOL_COMMIT is not set}
   environment:
     CHAIN_ID: ${CHAIN_ID:?CHAIN_ID is not set}   # the image refuses anything but 84532
 
@@ -927,7 +917,7 @@ services:
 volumes:
   db-data:
     external: true
-    name: tigcomm-pool_db-data
+    name: openpool_db-data
 ```
 
 The database has no port on the server at all: only the stack's own
@@ -936,21 +926,23 @@ containers can reach it.
 ### Part 3: build the image
 
 Build it from the folder, named after the same commit as the pool's image.
-Docker downloads the PostgreSQL image the first time.
+Docker downloads the PostgreSQL image the first time. The build may print a
+warning, `InvalidDefaultArgInFrom`, about the `FROM openpool:${POOL_COMMIT}`
+line. It is harmless: the command always gives that commit.
 
 <!-- testnet-only -->
 ```sh
-. /root/innopool-deploy.env
-docker build --build-arg POOL_COMMIT="$POOL_COMMIT" -t "tigcomm-pool-testnet-db:$POOL_COMMIT" /opt/innopool-v2-mainnet/testnet-db
+. /root/openpool-deploy.env
+docker build --build-arg POOL_COMMIT="$POOL_COMMIT" -t "openpool-testnet-db:$POOL_COMMIT" /opt/openpool/testnet-db
 ```
 
 **Check.** The image exists, and refuses to start with mainnet's chain ID:
 
 <!-- testnet-only -->
 ```sh
-. /root/innopool-deploy.env
-docker image ls "tigcomm-pool-testnet-db:$POOL_COMMIT" --format '{{.Repository}}:{{.Tag}}'
-docker run --rm -e CHAIN_ID=8453 "tigcomm-pool-testnet-db:$POOL_COMMIT"
+. /root/openpool-deploy.env
+docker image ls "openpool-testnet-db:$POOL_COMMIT" --format '{{.Repository}}:{{.Tag}}'
+docker run --rm -e CHAIN_ID=8453 "openpool-testnet-db:$POOL_COMMIT"
 ```
 
 Expected: the image's name, then
@@ -963,7 +955,7 @@ refusing to start: CHAIN_ID is '8453', not 84532 (Base Sepolia). This database i
 ## Step 7: the pool's settings files
 
 The pool's programs read a handful of settings files in
-`/etc/innopool-v2-mainnet/`. You write one of them yourself, the one with the
+`/etc/openpool/`. You write one of them yourself, the one with the
 TIG API key. The pool's **setup command** writes all the others from your
 settings file (Step 1) and the database login files (Step 5):
 
@@ -986,17 +978,17 @@ This file holds the TIG API key from Step 1, and only the coordinator is
 given it. Nothing is sent with it yet: the coordinator only uses the key
 once submissions are switched on in Step 19.
 
-Add this line to `/etc/innopool-v2-mainnet/submission.env` (a new file), with
+Add this line to `/etc/openpool/submission.env` (a new file), with
 your key after the `=`:
 
 ```text
-POOL_V2_TIG_API_KEY=PASTE_YOUR_TIG_API_KEY
+OPENPOOL_TIG_API_KEY=PASTE_YOUR_TIG_API_KEY
 ```
 
 Then make it readable by root only, like the other `.env` files:
 
 ```sh
-chmod 0600 /etc/innopool-v2-mainnet/submission.env
+chmod 0600 /etc/openpool/submission.env
 ```
 
 ### Part 2: run setup
@@ -1042,12 +1034,12 @@ with capital letters, or a worker tag that isn't published on GitHub (then
 members couldn't install the worker). Correct it and run setup again.
 
 **The operator token.** `runtime.env` now contains a long random password on
-the line starting `POOL_V2_OPERATOR_TOKEN=`. It is what you type to sign in to
+the line starting `OPENPOOL_OPERATOR_TOKEN=`. It is what you type to sign in to
 the pool's operator page, and it gives full control of the pool. This prints
 it (everything after the `=`); copy it into your password manager now:
 
 ```sh
-grep '^POOL_V2_OPERATOR_TOKEN=' /etc/innopool-v2-mainnet/runtime.env | cut -d= -f2
+grep '^OPENPOOL_OPERATOR_TOKEN=' /etc/openpool/runtime.env | cut -d= -f2
 ```
 
 **Check.** Setup can also check everything without changing anything:
@@ -1118,7 +1110,7 @@ visiting your addresses shows a Cloudflare error page; that's expected.
 Setup saved the request it printed in Step 7. Show it again:
 
 ```sh
-cat /etc/innopool-v2-mainnet/tls/cloudflare-origin.csr
+cat /etc/openpool/tls/cloudflare-origin.csr
 ```
 
 Copy everything it prints, from `-----BEGIN CERTIFICATE REQUEST-----` to
@@ -1168,13 +1160,13 @@ In the Cloudflare dashboard, open your domain, then:
 
 Copy the **Origin Certificate** text from the Cloudflare page (from
 `-----BEGIN CERTIFICATE-----` to `-----END CERTIFICATE-----`). On the server,
-paste it into a new file, `/etc/innopool-v2-mainnet/tls/cloudflare-origin.pem`.
+paste it into a new file, `/etc/openpool/tls/cloudflare-origin.pem`.
 
 Then check it, and see when it expires (keep a note of the date):
 
 ```sh
 pool-compose setup --check
-openssl x509 -in /etc/innopool-v2-mainnet/tls/cloudflare-origin.pem -noout -enddate
+openssl x509 -in /etc/openpool/tls/cloudflare-origin.pem -noout -enddate
 ```
 
 Expected: `everything is in place`, then the expiry date, about 15 years
@@ -1204,8 +1196,8 @@ rest of Part 2.
 
    | File | Paste in |
    |---|---|
-   | `/etc/innopool-v2-mainnet/tls/cloudflare-origin.pem` | The **Origin Certificate** box (a new file) |
-   | `/etc/innopool-v2-mainnet/tls/cloudflare-origin.key` | The **Private Key** box, in place of what's there |
+   | `/etc/openpool/tls/cloudflare-origin.pem` | The **Origin Certificate** box (a new file) |
+   | `/etc/openpool/tls/cloudflare-origin.key` | The **Private Key** box, in place of what's there |
 
    If you saved the two boxes as files on your computer instead, copy them
    to the server with `scp`, move them to the two paths above as root, and
@@ -1229,7 +1221,7 @@ Docker Compose then only uses them. Two things follow from that:
 
 - **Compose can't delete them**, whatever command it is given.
 - **Compose refuses to start the pool if one is missing**, with
-  `external volume "tigcomm-pool_…" not found`. Without this, a missing
+  `external volume "openpool_…" not found`. Without this, a missing
   database volume would be replaced by a new, empty one, and the pool would
   start again with no members and no balances.
 
@@ -1239,9 +1231,9 @@ again does no harm: an existing volume is left as it is.
 
 ```sh
 for name in spool-blocks spool-reports spool-funding spool-custody spool-starter-credit web; do
-  docker volume create tigcomm-pool_$name
+  docker volume create openpool_$name
 done
-docker volume create tigcomm-pool_db-data   # testnet only: the practice database
+docker volume create openpool_db-data   # testnet only: the practice database
 ```
 
 It prints the seven volume names.
@@ -1257,31 +1249,31 @@ the same nginx image the stack uses (Docker downloads it the first time),
 without starting a web server:
 
 ```sh
-. /root/innopool-deploy.env
+. /root/openpool-deploy.env
 pool-compose setup --check
-docker image ls --format '{{.Repository}}:{{.Tag}}' | grep -E "^tigcomm-pool(-testnet-db)?:$POOL_COMMIT\$"
-docker volume ls -q --filter name=tigcomm-pool_ | sort | tr '\n' ' '; echo
+docker image ls --format '{{.Repository}}:{{.Tag}}' | grep -E "^openpool(-testnet-db)?:$POOL_COMMIT\$"
+docker volume ls -q --filter name=openpool_ | sort | tr '\n' ' '; echo
 TIG_START_HEIGHT=1 BASE_START_HEIGHT=1 pool-compose config --quiet && echo "stack settings ok"
 TIG_START_HEIGHT=1 BASE_START_HEIGHT=1 pool-compose config --services | sort | tr '\n' ' '; echo
-docker run --rm --add-host api:127.0.0.1 -v /etc/innopool-v2-mainnet/nginx:/etc/nginx/conf.d:ro \
-  -v /etc/innopool-v2-mainnet/tls:/etc/innopool-v2-mainnet/tls:ro \
-  "$(grep -o 'nginx:[^ ]*@sha256:[0-9a-f]*' /opt/innopool-v2-mainnet/releases/$POOL_COMMIT/deploy/compose/compose.yml)" nginx -t
+docker run --rm --add-host api:127.0.0.1 -v /etc/openpool/nginx:/etc/nginx/conf.d:ro \
+  -v /etc/openpool/tls:/etc/openpool/tls:ro \
+  "$(grep -o 'nginx:[^ ]*@sha256:[0-9a-f]*' /opt/openpool/releases/$POOL_COMMIT/deploy/compose/compose.yml)" nginx -t
 ```
 
 Expected (the two images may be listed the other way round):
 
 ```
 everything is in place
-tigcomm-pool:<your commit>
-tigcomm-pool-testnet-db:<your commit>
-tigcomm-pool_db-data tigcomm-pool_spool-blocks tigcomm-pool_spool-custody tigcomm-pool_spool-funding tigcomm-pool_spool-reports tigcomm-pool_spool-starter-credit tigcomm-pool_web
+openpool:<your commit>
+openpool-testnet-db:<your commit>
+openpool_db-data openpool_spool-blocks openpool_spool-custody openpool_spool-funding openpool_spool-reports openpool_spool-starter-credit openpool_web
 stack settings ok
 api blocks coordinator custody db db-grants funding init nginx reports web-assets
 ```
 
 and, at the end, nginx's `syntax is ok` and `test is successful`.
 
-A message such as `env file /etc/innopool-v2-mainnet/runtime.env not found`
+A message such as `env file /etc/openpool/runtime.env not found`
 or `required variable … is missing a value` names the file or setting that's
 missing. That ends Stage 1.
 
@@ -1319,7 +1311,7 @@ empty database means something has gone badly wrong: the database login
 points at the wrong database, or the pool's records are missing. Carrying on
 would start the pool again with no members and no balances, so `init` stops
 the start instead. For this first start only, add this line to the end of
-`/root/innopool-deploy.env`:
+`/root/openpool-deploy.env`:
 
 ```text
 FIRST_START=yes
@@ -1343,11 +1335,11 @@ block again: until a collector has started, its height is worked out afresh.
 Once it has started, its height is kept.
 
 ```sh
-E=/root/innopool-deploy.env
+E=/root/openpool-deploy.env
 . $E
 never_started() {
-  docker volume inspect "tigcomm-pool_spool-$1" >/dev/null 2>&1 || return 0
-  [ -z "$(docker run --rm -v "tigcomm-pool_spool-$1:/spool:ro" --entrypoint ls "tigcomm-pool:$POOL_COMMIT" -A /spool)" ]
+  docker volume inspect "openpool_spool-$1" >/dev/null 2>&1 || return 0
+  [ -z "$(docker run --rm -v "openpool_spool-$1:/spool:ro" --entrypoint ls "openpool:$POOL_COMMIT" -A /spool)" ]
 }
 if never_started custody; then
   sed -i '/^BASE_START_HEIGHT=/d' $E
@@ -1369,7 +1361,7 @@ there:
 
 | File | Line | Becomes |
 |---|---|---|
-| `/root/innopool-deploy.env` | `BASE_START_HEIGHT=…` (from an earlier try) | removed, then added again with a fresh height |
+| `/root/openpool-deploy.env` | `BASE_START_HEIGHT=…` (from an earlier try) | removed, then added again with a fresh height |
 | | `TIG_START_HEIGHT=…` (from an earlier try) | removed, then added again with a fresh height |
 
 The two heights print first, for example `BASE_START_HEIGHT=` followed by a
@@ -1377,7 +1369,7 @@ number in the tens of millions, and `TIG_START_HEIGHT=1392450`. Then Docker
 Compose starts the services in order, which takes about half a minute. It
 waits for each step before the next: the database, then `init`, then
 `db-grants`, then the rest. It ends with a line for each service, such as
-`Container tigcomm-pool-nginx-1 Started`.
+`Container openpool-nginx-1 Started`.
 
 **Check.** Every service is in the state it should be:
 
@@ -1419,7 +1411,7 @@ tries; the website files then also say `already in place`.
 migrations depends on the release.
 
 **Now take the first-start line out again.** Delete the line `FIRST_START=yes`
-from `/root/innopool-deploy.env`. From now on `init` refuses an empty
+from `/root/openpool-deploy.env`. From now on `init` refuses an empty
 database, which is the protection you want. It also refuses to run while the
 line is still there, now that the database holds the pool's records, so the
 line can't be forgotten: the next upgrade would stop and tell you to delete
@@ -1459,32 +1451,32 @@ ledger: every amount is recorded as a move from one to another, for example
 from "TIG's side" to "the operator's fee money".
 
 `psql` is PostgreSQL's command-line tool; `docker exec` runs it inside
-the database's container, `tigcomm-pool-db-1`.
+the database's container, `openpool-db-1`.
 
 <!-- testnet-only -->
 ```sh
-docker exec tigcomm-pool-db-1 psql -U postgres -Atc \
-  "SELECT datname || ' owned by ' || pg_get_userbyid(datdba) FROM pg_database WHERE datname='innopool_v2_mainnet'"
+docker exec openpool-db-1 psql -U postgres -Atc \
+  "SELECT datname || ' owned by ' || pg_get_userbyid(datdba) FROM pg_database WHERE datname='openpool'"
 for name in owner runtime observer; do
-  docker exec -e PGPASSWORD="$(cat /etc/innopool-v2-mainnet/$name-password)" tigcomm-pool-db-1 \
-    psql -h 127.0.0.1 -U innopool_$name -d innopool_v2_mainnet -Atc "SELECT current_user || ' can log in'"
+  docker exec -e PGPASSWORD="$(cat /etc/openpool/$name-password)" openpool-db-1 \
+    psql -h 127.0.0.1 -U openpool_$name -d openpool -Atc "SELECT current_user || ' can log in'"
 done
-docker exec tigcomm-pool-db-1 psql -U innopool_runtime -d innopool_v2_mainnet -Atc \
-  "SELECT has_table_privilege('pool_v2.members','SELECT'),
+docker exec openpool-db-1 psql -U openpool_runtime -d openpool -Atc \
+  "SELECT has_table_privilege('openpool.members','SELECT'),
           (SELECT rolsuper FROM pg_roles WHERE rolname = current_user),
-          (SELECT nspowner::regrole::text FROM pg_namespace WHERE nspname = 'pool_v2')"
-docker exec tigcomm-pool-db-1 psql -U innopool_owner -d innopool_v2_mainnet -Atc \
-  "SELECT (SELECT count(*) FROM pool_v2.schema_migrations) || ' migrations, ' || (SELECT count(*) FROM pool_v2.accounts) || ' accounts'"
+          (SELECT nspowner::regrole::text FROM pg_namespace WHERE nspname = 'openpool')"
+docker exec openpool-db-1 psql -U openpool_owner -d openpool -Atc \
+  "SELECT (SELECT count(*) FROM openpool.schema_migrations) || ' migrations, ' || (SELECT count(*) FROM openpool.accounts) || ' accounts'"
 ```
 
 Expected:
 
 ```
-innopool_v2_mainnet owned by innopool_owner
-innopool_owner can log in
-innopool_runtime can log in
-innopool_observer can log in
-t|f|innopool_owner
+openpool owned by openpool_owner
+openpool_owner can log in
+openpool_runtime can log in
+openpool_observer can log in
+t|f|openpool_owner
 29 migrations, 7 accounts
 ```
 
@@ -1492,8 +1484,8 @@ t|f|innopool_owner
   `password authentication failed` on one of them means that password file
   doesn't match the database. That happens if Step 5 was run again after the
   database's first start.
-- `t|f|innopool_owner`: the everyday login can read the members table (`t`,
-  yes), it is not an administrator (`f`, no), and `innopool_owner` owns the
+- `t|f|openpool_owner`: the everyday login can read the members table (`t`,
+  yes), it is not an administrator (`f`, no), and `openpool_owner` owns the
   tables.
 
 ## Step 12: check the API
@@ -1542,7 +1534,7 @@ Cloudflare and back in through the public addresses, just as a visitor's
 would:
 
 ```sh
-. /root/innopool-deploy.env
+. /root/openpool-deploy.env
 curl -s -o /dev/null -w '%{http_code} website\n' https://$POOL_HOST/
 curl -s https://$API_HOST/api/v2/capabilities; echo
 curl -s -o /dev/null -w '%{http_code} wrong worker token\n' -H 'Authorization: Bearer invalid' -H 'X-InnoPool-Version: 2.0' \
@@ -1610,7 +1602,7 @@ Run the first two lines as root, in the same terminal as the two `curl`
 commands. The token only exists in the terminal where it was read.
 
 ```sh
-OPERATOR_TOKEN=$(grep '^POOL_V2_OPERATOR_TOKEN=' /etc/innopool-v2-mainnet/runtime.env | cut -d= -f2)
+OPERATOR_TOKEN=$(grep '^OPENPOOL_OPERATOR_TOKEN=' /etc/openpool/runtime.env | cut -d= -f2)
 echo "${#OPERATOR_TOKEN} characters"     # must say 64; 0 means it wasn't read (not root?)
 
 curl -fsS -X POST http://127.0.0.1:18080/api/v2/operator/controls/new-work \
@@ -1703,8 +1695,8 @@ seconds: that's it waiting for the pause. Afterwards it may still log
 `custody capture recorded` a few seconds later. That's one read the collector
 didn't trust, and it tried again. It is only a problem if the warning keeps
 repeating with no `recorded` line in between. In that case, check that
-`/etc/innopool-v2-mainnet/collector.env` says
-`POOL_V2_CUSTODY_RPC_URL=https://sepolia.base.org`.
+`/etc/openpool/collector.env` says
+`OPENPOOL_CUSTODY_RPC_URL=https://sepolia.base.org`.
 
 **Now check the operator page.** Open `https://testpool.example.org/operator`
 (your address), sign in with the operator token from Step 7 if you aren't
@@ -1750,7 +1742,7 @@ buttons). Top-ups are made through the pool later.
 TIG's public data should know the pool wallet and its 10 TIG:
 
 ```sh
-. /root/innopool-deploy.env
+. /root/openpool-deploy.env
 B=$(curl -fsS https://testnet-api.tig.foundation/get-block | python3 -c 'import json,sys; print(json.load(sys.stdin)["block"]["id"])')
 curl -fsS "https://testnet-api.tig.foundation/get-player-data?block_id=$B&player_id=$POOL_WALLET" | python3 -c '
 import json,sys; d=json.load(sys.stdin); p=d["player"]
@@ -1783,7 +1775,7 @@ only the database owner may change, so it runs in a one-off container with
 the owner login. The stack has a service for it, `testnet-credit`, which
 `pool-compose up` never starts: it only runs when you ask for it. It takes
 the wallet and your operator name from the settings file, and keeps its
-evidence in its own volume, `tigcomm-pool_spool-starter-credit`.
+evidence in its own volume, `openpool_spool-starter-credit`.
 
 <!-- testnet-only -->
 ```sh
@@ -1867,11 +1859,11 @@ looks inside the practice database; on production, use your provider's
 tools):
 
 ```sh
-docker exec tigcomm-pool-db-1 psql -U innopool_owner -d innopool_v2_mainnet -Atc \
-  "SELECT round(balance/1e18, 6) || ' ETH' FROM pool_v2.accounts WHERE id='operator:custody:NATIVE'"
-docker exec tigcomm-pool-db-1 psql -U innopool_owner -d innopool_v2_mainnet -Atc \
+docker exec openpool-db-1 psql -U openpool_owner -d openpool -Atc \
+  "SELECT round(balance/1e18, 6) || ' ETH' FROM openpool.accounts WHERE id='operator:custody:NATIVE'"
+docker exec openpool-db-1 psql -U openpool_owner -d openpool -Atc \
   "SELECT healthy, reason, round(actual_native/1e18, 6) AS wallet_eth, round(recorded_native/1e18, 6) AS ledger_eth
-   FROM pool_v2.custody_checks WHERE actual_native IS NOT NULL ORDER BY id DESC LIMIT 1"
+   FROM openpool.custody_checks WHERE actual_native IS NOT NULL ORDER BY id DESC LIMIT 1"
 ```
 
 Expected (with your amount):
@@ -1888,7 +1880,7 @@ hash. The call path says where inside the transaction the payment sits. This
 prints it (put the faucet transaction's hash in place of `PASTE_HASH`):
 
 ```sh
-. /root/innopool-deploy.env
+. /root/openpool-deploy.env
 TX=PASTE_HASH
 curl -fsS -H 'Content-Type: application/json' https://base-sepolia-rpc.publicnode.com \
   -d '{"jsonrpc":"2.0","id":1,"method":"trace_transaction","params":["'$TX'"]}' |
@@ -1926,7 +1918,7 @@ On mainnet this stage also includes the first **fee top-up**: sending TIG
 from the pool wallet to TIG to pay for submissions. Testnet's free 10 TIG
 credit from Step 16 already covers that, so skip it for now.
 
-In `/etc/innopool-v2-mainnet/service.json`, change the line
+In `/etc/openpool/service.json`, change the line
 `"funds_enabled": false,` to `"funds_enabled": true,`. The API reads
 `service.json` when it starts, so restart it:
 
@@ -1980,8 +1972,8 @@ Make these three changes:
 
 | File | Line now | Change it to |
 |---|---|---|
-| `/etc/innopool-v2-mainnet/service.json` | `"work_enabled": false,` | `"work_enabled": true,` |
-| `/etc/innopool-v2-mainnet/coordinator.json` | `"submissions_enabled": false,` | `"submissions_enabled": true,` |
+| `/etc/openpool/service.json` | `"work_enabled": false,` | `"work_enabled": true,` |
+| `/etc/openpool/coordinator.json` | `"submissions_enabled": false,` | `"submissions_enabled": true,` |
 | | `"new_work_enabled": false,` | `"new_work_enabled": true,` |
 
 The API and the coordinator read their files when they start, so restart
@@ -1992,7 +1984,7 @@ pool-compose restart api coordinator
 ```
 
 If one of them refuses to start, its log names what's missing. For example,
-the coordinator stops with "enabled submissions require POOL_V2_TIG_API_KEY"
+the coordinator stops with "enabled submissions require OPENPOOL_TIG_API_KEY"
 when `submission.env` (Step 7, Part 1) is missing or has no key in it.
 
 **Check.** Both are running, and the coordinator is going round its loop:
@@ -2048,7 +2040,7 @@ The everyday commands, all run as root:
 | Restart one service, for example after changing its settings file | `pool-compose restart api` |
 | Stop the whole pool | `pool-compose stop` |
 | Start it again, in order | `pool-compose up -d` |
-| Write the settings files again after changing `/root/innopool-deploy.env` | `pool-compose setup`, then restart the services it changed |
+| Write the settings files again after changing `/root/openpool-deploy.env` | `pool-compose setup`, then restart the services it changed |
 | Check every settings file and the certificate | `pool-compose setup --check` |
 
 A service you stop yourself stays stopped, even across a server restart,
@@ -2063,7 +2055,7 @@ refuse to start with different ones.
 > spool.** Docker Compose can't delete them, because you created them
 > yourself in Step 9, but Docker's own commands can:
 >
-> - `docker volume rm` with a `tigcomm-pool_…` name;
+> - `docker volume rm` with an `openpool_…` name;
 > - Docker's clean-up commands for unused volumes, such as
 >   `docker volume prune --all` or `docker system prune --all --volumes`,
 >   at any moment the pool's containers have been removed (for example
@@ -2092,7 +2084,7 @@ new release's values.
 ### Part 1: prepare (the running pool isn't touched)
 
 First choose the release to move to. Add these two lines, with the new tags,
-to `/root/innopool-upgrade.env` (a new file the rest of this step reads):
+to `/root/openpool-upgrade.env` (a new file the rest of this step reads):
 
 ```text
 NEW_POOL_TAG=<new pool tag>
@@ -2101,17 +2093,17 @@ NEW_WORKER_TAG=<new worker tag>
 
 Then download the new pool tag. The commands add two more lines to the same
 file: `OLD_COMMIT`, the release you run now (from
-`/root/innopool-deploy.env`), and `NEW_COMMIT`, the commit the new pool tag
+`/root/openpool-deploy.env`), and `NEW_COMMIT`, the commit the new pool tag
 names:
 
 ```sh
-chmod 0600 /root/innopool-upgrade.env
-. /root/innopool-deploy.env
-. /root/innopool-upgrade.env
-git -C /opt/innopool-v2-mainnet/src/pool fetch --quiet --tags origin
-echo "OLD_COMMIT=$POOL_COMMIT" >> /root/innopool-upgrade.env
-echo "NEW_COMMIT=$(git -C /opt/innopool-v2-mainnet/src/pool rev-list -n1 "$NEW_POOL_TAG")" >> /root/innopool-upgrade.env
-cat /root/innopool-upgrade.env
+chmod 0600 /root/openpool-upgrade.env
+. /root/openpool-deploy.env
+. /root/openpool-upgrade.env
+git -C /opt/openpool/src/pool fetch --quiet --tags origin
+echo "OLD_COMMIT=$POOL_COMMIT" >> /root/openpool-upgrade.env
+echo "NEW_COMMIT=$(git -C /opt/openpool/src/pool rev-list -n1 "$NEW_POOL_TAG")" >> /root/openpool-upgrade.env
+cat /root/openpool-upgrade.env
 ```
 
 It prints the four lines of the file. `NEW_COMMIT` must match the commit
@@ -2122,14 +2114,14 @@ Now unpack the new release and build its two images, as in Steps 4 and 6.
 The pool keeps running on the old ones meanwhile:
 
 ```sh
-. /root/innopool-upgrade.env
-P=/opt/innopool-v2-mainnet/src/pool
-REL=/opt/innopool-v2-mainnet/releases/$NEW_COMMIT
+. /root/openpool-upgrade.env
+P=/opt/openpool/src/pool
+REL=/opt/openpool/releases/$NEW_COMMIT
 install -d -m 0755 "$REL"
 git -C $P archive "$NEW_POOL_TAG" | tar -x -C "$REL"
-git -C $P archive "$NEW_POOL_TAG" | docker build --build-arg POOL_COMMIT="$NEW_COMMIT" -t "tigcomm-pool:$NEW_COMMIT" -
-docker build --build-arg POOL_COMMIT="$NEW_COMMIT" -t "tigcomm-pool-testnet-db:$NEW_COMMIT" /opt/innopool-v2-mainnet/testnet-db   # testnet only
-docker run --rm "tigcomm-pool:$NEW_COMMIT" cat BUILD_COMMIT
+git -C $P archive "$NEW_POOL_TAG" | docker build --build-arg POOL_COMMIT="$NEW_COMMIT" -t "openpool:$NEW_COMMIT" -
+docker build --build-arg POOL_COMMIT="$NEW_COMMIT" -t "openpool-testnet-db:$NEW_COMMIT" /opt/openpool/testnet-db   # testnet only
+docker run --rm "openpool:$NEW_COMMIT" cat BUILD_COMMIT
 ```
 
 The last line prints the new commit.
@@ -2139,9 +2131,9 @@ over, because it decides whether you can go back afterwards. The command
 lists the migrations the new release adds:
 
 ```sh
-. /root/innopool-upgrade.env
-R=/opt/innopool-v2-mainnet/releases
-comm -13 <(ls $R/$OLD_COMMIT/pool_manager/pool_v2/migrations) <(ls $R/$NEW_COMMIT/pool_manager/pool_v2/migrations)
+. /root/openpool-upgrade.env
+R=/opt/openpool/releases
+comm -13 <(ls $R/$OLD_COMMIT/openpool/migrations) <(ls $R/$NEW_COMMIT/openpool/migrations)
 ```
 
 If it prints nothing, the new release adds no migrations, and
@@ -2158,7 +2150,7 @@ pool on it. So going back is only possible before Part 3.
 > add a table that only the owner login can use, and the pool's programs are
 > refused access to it (`permission denied for table …`). Then, in Part 3,
 > start only `init` first (`pool-compose up -d init`), apply the new
-> release's `deploy/v2-mainnet/grant-runtime-observer-privileges.sql` to the
+> release's `deploy/templates/grant-runtime-observer-privileges.sql` to the
 > database as the owner, with your provider's tools, and only then run
 > `pool-compose up -d`. Applying the file again does no harm. A migration
 > that sets its own permissions, as migration 029 does, needs none of this.
@@ -2166,24 +2158,24 @@ pool on it. So going back is only possible before Part 3.
 ### Part 2: keep a copy of the current setup
 
 This copies your settings file, the whole settings folder and the stack's
-command into `/root/innopool-rollback-<old commit>/`, so going back puts
+command into `/root/openpool-rollback-<old commit>/`, so going back puts
 every file back exactly as it is now:
 
 ```sh
-. /root/innopool-upgrade.env
-B=/root/innopool-rollback-$OLD_COMMIT
+. /root/openpool-upgrade.env
+B=/root/openpool-rollback-$OLD_COMMIT
 install -d -m 0700 $B
-cp -a /root/innopool-deploy.env /etc/innopool-v2-mainnet /usr/local/sbin/pool-compose $B/
+cp -a /root/openpool-deploy.env /etc/openpool /usr/local/sbin/pool-compose $B/
 ls $B
 ```
 
-It lists `innopool-deploy.env`, `innopool-v2-mainnet` and `pool-compose`.
+It lists `openpool-deploy.env`, `openpool` and `pool-compose`.
 
 ### Part 3: switch over
 
 First point your settings file at the new release. In
-`/root/innopool-deploy.env`, change these three lines, using the values in
-`/root/innopool-upgrade.env` (Part 1):
+`/root/openpool-deploy.env`, change these three lines, using the values in
+`/root/openpool-upgrade.env` (Part 1):
 
 | Line now | Change it to |
 |---|---|
@@ -2200,21 +2192,22 @@ and images. Then:
    new release's template. Your switches, operator token and certificate
    stay as they are;
 3. run setup's check;
-4. start the stack. Docker Compose replaces every container with one from the
-   new images; `init` applies the new release's migrations, `db-grants` its
+4. start the stack. Docker Compose replaces every pool container with one
+   from the new images (nginx's stays, unless its image or settings changed); `init` applies the new release's migrations, `db-grants` its
    permissions, and `web-assets` adds its website files, keeping the old
    ones. The pool is unavailable for the half-minute or so this takes.
 
 Each runs only if the one before it worked:
 
 ```sh
-. /root/innopool-upgrade.env
-install -m 0700 /opt/innopool-v2-mainnet/releases/$NEW_COMMIT/deploy/compose/pool-compose /usr/local/sbin/pool-compose && \
+. /root/openpool-upgrade.env
+install -m 0700 /opt/openpool/releases/$NEW_COMMIT/deploy/compose/pool-compose /usr/local/sbin/pool-compose && \
   pool-compose setup && pool-compose setup --check && pool-compose up -d
 ```
 
 Setup prints `wrote` for each file that changed, for example
-`release-manifest.json` and `service.json`, and `unchanged` for the rest.
+`release-manifest.json` and `service.json`, and `unchanged` (or `kept`, for
+the certificate's key) for the rest.
 If setup or its check stops, nothing has been restarted: the pool still runs
 the old release. Correct what it names and run the block again, or
 [go back](#going-back).
@@ -2241,7 +2234,7 @@ check the pool. It confirms the addresses, the release fingerprint and that
 the downloaded file is the one the manifest names:
 
 ```sh
-. /root/innopool-deploy.env
+. /root/openpool-deploy.env
 D=$(mktemp -d) && cd $D
 curl -fsS -o install_worker_v2.py https://$API_HOST/api/v2/install-worker
 python3 -c 'import importlib.util,sys; s=importlib.util.spec_from_file_location("i","install_worker_v2.py"); m=importlib.util.module_from_spec(s); s.loader.exec_module(m); print("installer accepts the pool:", m.release_from_pool(sys.argv[1])["worker"]["tag"])' https://$API_HOST
@@ -2251,7 +2244,10 @@ cd; rm -rf $D
 Expected: `installer accepts the pool:` followed by the new worker tag.
 
 Finally, open the operator page: block observation, Wallet reconciliation
-and Submission fee funding should look as they did before the upgrade.
+and Submission fee funding should look as they did before the upgrade. For a
+minute or two after the switch, new work may be held with the reason
+`custody-reconciliation` while the custody collector catches up; it clears by
+itself.
 
 ### Going back
 
@@ -2267,10 +2263,10 @@ so the pool would stay down. Leave the new release running and ask before
 going further instead.
 
 ```sh
-. /root/innopool-upgrade.env
-B=/root/innopool-rollback-$OLD_COMMIT
-cp -a $B/innopool-deploy.env /root/
+. /root/openpool-upgrade.env
+B=/root/openpool-rollback-$OLD_COMMIT
+cp -a $B/openpool-deploy.env /root/
 cp -a $B/pool-compose /usr/local/sbin/
-cp -a $B/innopool-v2-mainnet/. /etc/innopool-v2-mainnet/
+cp -a $B/openpool/. /etc/openpool/
 pool-compose up -d
 ```

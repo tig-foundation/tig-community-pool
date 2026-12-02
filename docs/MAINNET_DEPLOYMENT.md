@@ -1,6 +1,6 @@
 # Preparing an isolated mainnet deployment
 
-The templates in [deploy/v2-mainnet](../deploy/v2-mainnet) are a staging bundle,
+The templates in [deploy/templates](../deploy/templates) are a staging bundle,
 not an enabled installation. They contain placeholders, no credentials, and
 default to funds, work, settlement and TIG submissions being disabled. The
 coordinator receives no TIG API key in this configuration.
@@ -45,7 +45,7 @@ current outgoing nonce as the stream offset. It does not reconstruct or credit
 the prior test transfers. A confirmed fee top-up is credited separately to the
 operator's protocol-fee ledger only after a fresh TIG capture matches its
 finalized Base transaction and exact transfer receipt. The mainnet submission
-key is stored in the root-only `/etc/innopool-v2-mainnet/submission.env`;
+key is stored in the root-only `/etc/openpool/submission.env`;
 keep submission and new work disabled until the launch stages below.
 
 For [operator income payouts](OPERATOR_INCOME.md), the service template records
@@ -87,7 +87,7 @@ optional, disabled-by-default raw-file copy; both choices are listed in
    [the paired-release procedure](PAIRED_RELEASES.md). Record checksums of every
    applied migration, the installed dependencies, and the actual build commit.
    Extract the pinned Git revision into
-   `/opt/innopool-v2-mainnet/releases/<commit>`; runtime users cannot write it.
+   `/opt/openpool/releases/<commit>`; runtime users cannot write it.
 2. Produce a **mainnet** runtime manifest for the actual worker architectures
    and current challenges. Do not reuse a runtime manifest from another network
    or architecture. Probe the mainnet API for the current set of CPU and GPU
@@ -117,7 +117,7 @@ final test.
 
 ## Isolate database and credentials
 
-1. Create a separate PostgreSQL database `innopool_v2_mainnet`, distinct from
+1. Create a separate PostgreSQL database `openpool`, distinct from
    every other pool database and from every name ending in `_test`. Use the pinned,
    tested PostgreSQL version. If containerized, give it an explicit CPU/RAM
    limit, loopback-only port, unique volume and a supervised startup order.
@@ -127,19 +127,19 @@ final test.
    Give the runtime SELECT on migration history and pilot policy/phase tables,
    not policy mutation rights. Public fee collection also needs INSERT on the
    immutable `protocol_identity` row; apply
-   [the observer grant](../deploy/v2-mainnet/grant-runtime-observer-privileges.sql).
+   [the observer grant](../deploy/templates/grant-runtime-observer-privileges.sql).
    Migration 029 grants its own `runtime_images` table to these roles when they
    exist, so that grant file is unchanged by it. Verify privileges before
    enabling any API action.
-3. Create a dedicated `innopoolmainnet` Unix account. Keep reviewed settings in
-   `/etc/innopool-v2-mainnet` and persistent spools in
-   `/var/lib/innopool-v2-mainnet/spool`. Keep credentials outside repositories,
+3. Create a dedicated `openpool` Unix account. Keep reviewed settings in
+   `/etc/openpool` and persistent spools in
+   `/var/lib/openpool/spool`. Keep credentials outside repositories,
    root-owned and mode 0600; systemd reads its EnvironmentFile before changing
    user. Do not print or paste environment files into chat.
 4. Copy and fill the example JSON and environment files, removing the
    `.example` suffix. Generate a fresh operator token. Do not copy another
    deployment's DSN, token, member sessions or fee grant. Leave all enable
-   flags false. `/etc/innopool-v2-mainnet/deployment.json` carries a `hosts` object with
+   flags false. `/etc/openpool/deployment.json` carries a `hosts` object with
    the `primary` and `recovery` addresses; the backup, restore and
    pending-evidence tools read it, and the pending-evidence receiver refuses a
    source that is not the recorded primary.
@@ -206,7 +206,7 @@ sustained storage and funded takeover are listed in [the roadmap](ROADMAP.md).
   manifest. Verify the dump's archive list before reporting backup success.
   Choose a retention policy after measuring daily volume; no automatic
   deletion of unresolved evidence is authorized by this template.
-- Rehearse restore to a new database named `innopool_v2_mainnet_recovery_test`
+- Rehearse restore to a new database named `openpool_recovery_test`
   on the separate host. Check the target name before restoring. Attach no
   live API or submission credentials. Migrate only to the pinned release,
   replay retained observations, audit the journal and compare all balances,
@@ -219,7 +219,7 @@ sustained storage and funded takeover are listed in [the roadmap](ROADMAP.md).
   custody and protocol-fee reconciliation, ledger audit, active service build,
   pending send ambiguity and backup age. Monitor from another host too;
   alerts must be arranged with an explicitly chosen destination.
-  The primary's five-minute check is `tools/mainnet_health_check_v2.py`,
+  The primary's five-minute check is `tools/health_check.py`,
   installed as `operations/mainnet_health_check.py`. It judges block history
   by the configured missing-block tolerance: held rounds, a current round
   already over the limit and unresolved conflicting heights are issues;

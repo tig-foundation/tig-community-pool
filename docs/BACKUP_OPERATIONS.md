@@ -49,7 +49,7 @@ activate the recovery pool or send tokens. Secrets remain outside Git.
 Normal runtime and migration-owner database commits require acknowledgment from
 the WAL receiver on the recovery server. The receiver uses `--synchronous`,
 flushing WAL to disk before acknowledging it. The API, coordinator, blocks,
-reports, custody and funding services all use `innopool_runtime` with
+reports, custody and funding services all use `openpool_runtime` with
 `synchronous_commit=on`. The separate observer role is configured for local
 commits but is not used by those live services. Database imports therefore
 also wait for the receiver; the collectors' separate capture threads can
@@ -106,11 +106,11 @@ explains the lean path.
 On the recovery server:
 
 ```sh
-systemctl list-timers 'innopoolv2mainnet-*'
-systemctl status innopoolv2mainnet-wal.service
-cat /var/lib/innopool-v2-mainnet/primary-continuous/latest.json
-cat /var/lib/innopool-v2-mainnet/primary-continuous/restore-rehearsal.json
-cat /var/lib/innopool-v2-mainnet/health/status.json
+systemctl list-timers 'openpool-*'
+systemctl status openpool-wal.service
+cat /var/lib/openpool/primary-continuous/latest.json
+cat /var/lib/openpool/primary-continuous/restore-rehearsal.json
+cat /var/lib/openpool/health/status.json
 ```
 
 Check each job's `Result`, receiver status and the manifest's verified timestamp.
@@ -126,22 +126,22 @@ manual inspection is the process.
 To request a new off-host base backup, run on the recovery server:
 
 ```sh
-systemctl start --no-block innopoolv2mainnet-basebackup.service
+systemctl start --no-block openpool-basebackup.service
 ```
 
 Successful completion requires a new `latest.json` **and** a successful service
 result. A directory under `.preparing-*` is not a completed backup. The exact
-scripts are [database backup](../tools/mainnet_backup_v2.py),
-[configuration export](../tools/mainnet_config_backup_v2.py),
-[pending evidence snapshot](../tools/mainnet_pending_evidence_v2.py),
-[evidence verification](../tools/mainnet_verify_evidence_v2.py) for the
-optional raw copy, and [backup health](../tools/mainnet_backup_health_v2.py).
+scripts are [database backup](../tools/backup.py),
+[configuration export](../tools/config_backup.py),
+[pending evidence snapshot](../tools/pending_evidence.py),
+[evidence verification](../tools/verify_evidence.py) for the
+optional raw copy, and [backup health](../tools/backup_health.py).
 
 ## Bounded reporting replay
 
 If reports are safely archived but await database replay, the operator can run
-[the bounded replay tool](../tools/replay_reports_v2.py) with the observer DSN
-in `POOL_V2_DATABASE_DSN`, an explicit spool path and its default one-hour/
+[the bounded replay tool](../tools/replay_reports.py) with the observer DSN
+in `OPENPOOL_DATABASE_DSN`, an explicit spool path and its default one-hour/
 10,000-record bounds. It refuses to run unless work is paused. The regular
 drainer can remain active: duplicate recording is idempotent. Missing chunks
 remain pending and cause failure; they are not treated as successfully recorded.
@@ -164,7 +164,7 @@ incomplete; missing/conflicting anchors remain failures.
    contain the selected snapshot name, restore point, probe payload, financial
    comparison query/result, database size and final WAL segment. This is a
    protected operator-generated file, not an API input.
-3. Run [the rehearsal helper](../tools/mainnet_restore_backup_v2.py) on the
+3. Run [the rehearsal helper](../tools/restore_backup.py) on the
    recovery server. It verifies archive checksums, extracts to a new disposable
    directory, uses PostgreSQL 18 to validate data/WAL and starts a container
    with **no network and no published port**. It replays to the named point,
