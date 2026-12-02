@@ -1,0 +1,33 @@
+#!/bin/sh
+# The Community Pool stack's command. Install it as /usr/local/sbin/pool-compose
+# and run it as root.
+#
+#   pool-compose setup            write the settings files from the deploy settings
+#   pool-compose setup --check    change nothing; report anything missing or wrong
+#   pool-compose <compose command>, for example: up -d, ps -a, logs api
+#
+# It reads the deploy settings file, uses the stack file of the release that
+# file names (POOL_COMMIT), the network's values from network.env (written by
+# setup), and EXTRA_COMPOSE_FILE if the settings name one (on testnet, the
+# practice database).
+set -eu
+SETTINGS=/root/innopool-deploy.env
+. "$SETTINGS"
+CONFIG=${POOL_CONFIG_DIR:-/etc/innopool-v2-mainnet}
+
+if [ "${1:-}" = setup ]; then
+    shift
+    # A throwaway container from the release's own image, as root so it can
+    # write the root-only settings folder, with nothing else allowed.
+    exec docker run --rm --user 0:0 --read-only --tmpfs /tmp --cap-drop ALL \
+        --security-opt no-new-privileges:true \
+        -v "$SETTINGS:/run/pool/deploy.env:ro" -v "$CONFIG:/etc/innopool-v2-mainnet" \
+        "tigcomm-pool:$POOL_COMMIT" \
+        python tools/setup_v2.py --settings /run/pool/deploy.env --folder /etc/innopool-v2-mainnet "$@"
+fi
+
+if [ -n "${EXTRA_COMPOSE_FILE:-}" ]; then
+    set -- -f "$EXTRA_COMPOSE_FILE" "$@"
+fi
+exec docker compose --env-file "$SETTINGS" --env-file "$CONFIG/network.env" \
+    -f "/opt/innopool-v2-mainnet/releases/$POOL_COMMIT/deploy/compose/compose.yml" "$@"

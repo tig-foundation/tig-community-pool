@@ -1,0 +1,9 @@
+# Only the program code goes into the image. Settings, secrets and local
+# editor files never do.
+*
+!pool_manager/
+!tools/
+!deploy/
+**/__pycache__
+**/*.pyc
+**/.*.swp

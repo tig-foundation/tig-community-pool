@@ -1,0 +1,261 @@
+# The Community Pool's own programs, as a docker compose stack.
+#
+# The database is not part of this file. On mainnet it is the operator's own
+# PostgreSQL, reached through the DSNs in the settings files. A testnet
+# practice database is added by a separate compose file the operator writes.
+#
+# Values such as ${POOL_COMMIT} come from the deploy settings file, passed
+# with --env-file.
+
+name: tigcomm-pool
+
+# Shared by every pool program: the same image, which runs as its own pool
+# account, and the same restrictions the systemd units apply. The settings
+# files mounted below are not secret, so they only need to be readable by
+# everyone; the secrets come from the .env files, which compose reads as root.
+x-pool: &pool
+  image: tigcomm-pool:${POOL_COMMIT:?POOL_COMMIT is not set}
+  read_only: true           # like ProtectSystem=strict: nothing in the image can be changed
+  tmpfs: [/tmp]              # like PrivateTmp=true
+  cap_drop: [ALL]            # like CapabilityBoundingSet= (empty)
+  security_opt: [no-new-privileges:true]   # like NoNewPrivileges=true
+  pids_limit: 48             # like TasksMax=48
+
+# Shared by the four collectors: everything above, plus their settings file,
+# waiting for the database to be prepared, and restarting.
+x-collector: &collector
+  <<: *pool
+  env_file: ${POOL_CONFIG_DIR:?POOL_CONFIG_DIR is not set}/collector.env
+  depends_on:
+    init:
+      condition: service_completed_successfully
+  restart: unless-stopped
+  stop_grace_period: 30s     # like TimeoutStopSec=30
+
+services:
+  # One-off job: applies the release's database migrations and opens the
+  # pool's ledger accounts, then exits. Safe to repeat: both steps skip work
+  # already done. Runs as the database owner, so only this job is given the
+  # owner's login. It refuses an empty database unless FIRST_START=yes is in
+  # the settings file, so a missing database or a wrong DSN stops the pool
+  # instead of starting it again with no records.
+  init:
+    <<: *pool
+    env_file: ${POOL_CONFIG_DIR:?POOL_CONFIG_DIR is not set}/owner.env
+    environment:
+      POOL_V2_FIRST_START: ${FIRST_START:-}
+    restart: "no"
+    command: [python, tools/migrate_v2.py]
+
+  # Testnet only, run by hand once: records TIG testnet's free 10 TIG fee
+  # credit. The profile keeps it out of `docker compose up`; the operator runs
+  # `docker compose run --rm testnet-credit`. It changes owner-only records,
+  # so it has the owner's login, and keeps its evidence in its own volume.
+  testnet-credit:
+    <<: *pool
+    profiles: [testnet-credit]
+    env_file: ${POOL_CONFIG_DIR}/owner.env
+    restart: "no"
+    volumes:
+      - spool-starter-credit:/var/lib/innopool-v2-mainnet/spool/starter-credit
+    command: [python, tools/initialize_testnet_credit_v2.py,
+              --api-url, "${TIG_API_URL}",
+              --player-id, "${POOL_WALLET}",
+              --actor, "${OPERATOR}",
+              --spool, /var/lib/innopool-v2-mainnet/spool/starter-credit]
+
+  # One-off job: copies this release's website style and script files into
+  # the folder nginx serves them from, keeping earlier releases' files so
+  # pages people already have open keep working. Needs no network at all.
+  web-assets:
+    <<: *pool
+    network_mode: none
+    restart: "no"
+    volumes:
+      - web:/opt/innopool-v2-mainnet/web
+    command: [python, tools/install_web_assets_v2.py, --into, /opt/innopool-v2-mainnet/web]
+
+  # The API: website, members' workers and the operator page.
+  api:
+    <<: *pool
+    env_file: ${POOL_CONFIG_DIR}/runtime.env
+    volumes:
+      - ${POOL_CONFIG_DIR}/service.json:/etc/innopool-v2-mainnet/service.json:ro
+      - ${POOL_CONFIG_DIR}/release-manifest.json:/etc/innopool-v2-mainnet/release-manifest.json:ro
+      - ${POOL_CONFIG_DIR}/install_worker_v2.py:/etc/innopool-v2-mainnet/install_worker_v2.py:ro
+    # The API believes the forwarded headers (that the visitor came in over
+    # HTTPS) only from nginx's address on the web network.
+    command: [python, -m, uvicorn, "pool_manager.pool_v2.service:application", --factory,
+              --host, 0.0.0.0, --port, "18080", --workers, "1",
+              --proxy-headers, --forwarded-allow-ips, 172.30.250.3, --no-access-log]
+    # Visitors reach the API through nginx. This port is for checks on the
+    # server itself, as with systemd: it listens only there.
+    ports: ["127.0.0.1:18080:18080"]
+    networks:
+      default: {}
+      web:
+        ipv4_address: 172.30.250.2   # fixed, so nginx always finds it
+    depends_on:
+      init:
+        condition: service_completed_successfully
+    restart: unless-stopped
+    stop_grace_period: 30s   # like TimeoutStopSec=30
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:18080/api/v2/capabilities', timeout=5)"]
+      interval: 15s
+      timeout: 10s
+      start_period: 20s
+      retries: 3
+
+  # Collector: reads every new TIG block from the TIG start height on.
+  # Each collector may write only to its own spool volume.
+  blocks:
+    <<: *collector
+    volumes:
+      - spool-blocks:/var/lib/innopool-v2-mainnet/spool/blocks
+    command: [python, tools/observe_tig_v2.py,
+              --api-url, "${TIG_API_URL:?TIG_API_URL is not set}",
+              --collector, mainnet-primary,
+              --pool-player-id, "${POOL_WALLET:?POOL_WALLET is not set}",
+              --spool, /var/lib/innopool-v2-mainnet/spool/blocks,
+              --launch-height, "${TIG_START_HEIGHT:?TIG_START_HEIGHT is not set}",
+              --poll-seconds, "3"]
+
+  # Collector: reads TIG's round reports, which settling each round needs.
+  reports:
+    <<: *collector
+    volumes:
+      - spool-reports:/var/lib/innopool-v2-mainnet/spool/reports
+    command: [python, tools/observe_reports_v2.py,
+              --api-url, "${TIG_API_URL}",
+              --collector, mainnet-primary-reports,
+              --spool, /var/lib/innopool-v2-mainnet/spool/reports,
+              --poll-seconds, "60", --recent-rounds, "4",
+              --player-id, "${POOL_WALLET}",
+              --challenge-id, c001, --challenge-id, c002, --challenge-id, c003, --challenge-id, c004,
+              --challenge-id, c005, --challenge-id, c006, --challenge-id, c007, --challenge-id, c008]
+
+  # Collector: watches the pool's prepaid fee balance at TIG.
+  funding:
+    <<: *collector
+    volumes:
+      - spool-funding:/var/lib/innopool-v2-mainnet/spool/funding
+    command: [python, tools/observe_funding_v2.py,
+              --api-url, "${TIG_API_URL}",
+              --player-id, "${POOL_WALLET}",
+              --spool, /var/lib/innopool-v2-mainnet/spool/funding,
+              --poll-seconds, "15"]
+
+  # Collector: watches the pool wallet on Base from the Base start height on.
+  # Its first capture records the wallet's opening balance, which it refuses
+  # to do until new work is paused; until then it keeps retrying.
+  # Base's address comes from collector.env.
+  custody:
+    <<: *collector
+    volumes:
+      - spool-custody:/var/lib/innopool-v2-mainnet/spool/custody
+    command: [python, tools/observe_custody_v2.py,
+              --chain-id, "${CHAIN_ID:?CHAIN_ID is not set}",
+              --token, "${TIG_TOKEN:?TIG_TOKEN is not set}",
+              --custody, "${POOL_WALLET}",
+              --confirmations, "12",
+              --start-height, "${BASE_START_HEIGHT:?BASE_START_HEIGHT is not set}",
+              --baseline-actor, "${OPERATOR:?OPERATOR is not set}",
+              --baseline-reason, "${OPENING_REASON:?OPENING_REASON is not set}",
+              --spool, /var/lib/innopool-v2-mainnet/spool/custody,
+              --poll-seconds, "${CUSTODY_POLL_SECONDS:?CUSTODY_POLL_SECONDS is not set}",
+              --batch-size, "${CUSTODY_BATCH_SIZE:?CUSTODY_BATCH_SIZE is not set}",
+              --rpc-interval-seconds, "${CUSTODY_RPC_INTERVAL_SECONDS:?CUSTODY_RPC_INTERVAL_SECONDS is not set}"]
+
+  # The coordinator: creates benchmarks, hands them to members' workers and
+  # submits them to TIG. Set up like a collector, plus two things only it is
+  # given: the TIG API key, and its settings file with the release manifest
+  # (it pins each challenge's runtime at the manifest's runtime version).
+  # It writes no files, so it has no spool folder.
+  coordinator:
+    <<: *collector
+    env_file:
+      - ${POOL_CONFIG_DIR}/collector.env
+      # Optional, as in the unit: the key is only needed once
+      # submissions_enabled is true, and the coordinator refuses to start
+      # with submissions on and no key.
+      - path: ${POOL_CONFIG_DIR}/submission.env
+        required: false
+    volumes:
+      - ${POOL_CONFIG_DIR}/coordinator.json:/etc/innopool-v2-mainnet/coordinator.json:ro
+      - ${POOL_CONFIG_DIR}/release-manifest.json:/etc/innopool-v2-mainnet/release-manifest.json:ro
+    command: [python, tools/run_tig_v2.py, --config, /etc/innopool-v2-mainnet/coordinator.json]
+
+  # The web server: takes visitors' connections from Cloudflare on ports 80
+  # and 443 and passes them to the API. Its settings are written beforehand:
+  #   nginx/00-cloudflare-peers.conf  Cloudflare's addresses (only they may connect)
+  #   nginx/pool.conf                 the release's nginx template, filled in,
+  #                                   with the API at api:18080
+  #   tls/                            the Cloudflare origin certificate and key
+  # It is on the web network only, so it can reach the API and nothing else.
+  # Cloudflare must reach the server over IPv4 (A records only): connections
+  # arriving over IPv6 would reach nginx from Docker's own address, and nginx
+  # would turn them away.
+  nginx:
+    image: nginx:1.30.7-trixie@sha256:7fad6c0dff97965adbddf28027d934b111fc0221a554315dc274712f3fba24d3
+    read_only: true
+    tmpfs: [/var/cache/nginx, /run, /tmp]   # its working files
+    cap_drop: [ALL]
+    # Its main process starts as root to read the certificate key, then runs
+    # its workers as the image's nginx account; these are what that needs.
+    cap_add: [CHOWN, SETUID, SETGID]
+    security_opt: [no-new-privileges:true]
+    pids_limit: 48
+    volumes:
+      - ${POOL_CONFIG_DIR}/nginx:/etc/nginx/conf.d:ro
+      - ${POOL_CONFIG_DIR}/tls:/etc/innopool-v2-mainnet/tls:ro
+      - web:/opt/innopool-v2-mainnet/web:ro
+    ports: ["80:80", "443:443"]
+    networks:
+      web:
+        ipv4_address: 172.30.250.3   # fixed: the address the API trusts
+    depends_on:
+      api:
+        condition: service_healthy
+      web-assets:
+        condition: service_completed_successfully
+    restart: unless-stopped
+    stop_grace_period: 30s
+
+networks:
+  # The stack's main network: the pool's programs and, on testnet, the
+  # practice database. Docker picks its addresses.
+  default: {}
+  # Only nginx and the API. Fixed addresses, so nginx always reaches the
+  # same API and the API knows which address is nginx. If this range is
+  # already used on the server, change it here and in the two addresses above.
+  web:
+    ipam:
+      config:
+        - subnet: 172.30.250.0/29
+
+# The pool's data, kept by Docker (under /var/lib/docker/volumes/ by default).
+# They are "external": the operator creates them once with `docker volume
+# create`, and compose only uses them. So compose never deletes them, not
+# even with `down --volumes`, and refuses to start if one is missing, instead
+# of quietly starting on a new, empty one. Each starts empty and takes its
+# owner and permissions from the image's folder the first time it is mounted.
+volumes:
+  spool-blocks:          # raw copies of everything the blocks collector reads
+    external: true
+    name: tigcomm-pool_spool-blocks
+  spool-reports:         # ... the reports collector
+    external: true
+    name: tigcomm-pool_spool-reports
+  spool-funding:         # ... the funding collector
+    external: true
+    name: tigcomm-pool_spool-funding
+  spool-custody:         # ... the custody collector
+    external: true
+    name: tigcomm-pool_spool-custody
+  spool-starter-credit:  # testnet: the evidence for the free fee credit
+    external: true
+    name: tigcomm-pool_spool-starter-credit
+  web:                   # the website's style and script files, every release's
+    external: true
+    name: tigcomm-pool_web
