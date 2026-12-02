@@ -11,8 +11,8 @@ from backup_health import backup_health
 from backup import atomic_json
 
 
-def recovery_health(config=Path('/etc/innopool-v2-mainnet'),
-                    data=Path('/var/lib/innopool-v2-mainnet')):
+def recovery_health(config=Path('/etc/openpool'),
+                    data=Path('/var/lib/openpool')):
     issues = []
     record = {'checked_at_utc': datetime.now(timezone.utc).isoformat(),
         'role': 'recovery', 'independent_collectors_enabled': False,
@@ -62,7 +62,7 @@ def recovery_health(config=Path('/etc/innopool-v2-mainnet'),
             issues.append(label + ' storage is unavailable')
     services = {}
     for name in ('api', 'coordinator', 'custody', 'funding', 'blocks', 'reports'):
-        unit = 'innopoolv2mainnet-' + name + '.service'
+        unit = 'openpool-' + name + '.service'
         state = subprocess.run(['systemctl', 'is-active', unit],
             capture_output=True, text=True, timeout=10).stdout.strip()
         services[name] = state
@@ -83,7 +83,7 @@ if __name__ == '__main__':
         raise SystemExit('run as root on the designated recovery host')
     os.umask(0o077)
     record = recovery_health()
-    root = Path('/var/lib/innopool-v2-mainnet/health')
+    root = Path('/var/lib/openpool/health')
     root.mkdir(mode=0o700, exist_ok=True)
     atomic_json(root / 'status.json', record)
     print(json.dumps(record))

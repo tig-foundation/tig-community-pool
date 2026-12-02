@@ -23,6 +23,6 @@
   "custody_trace_rpc_url": "https://base-rpc.publicnode.com",
   "withdrawal_fee_model": "op-jovian",
   "build_commit": "REPLACE_TESTED_POOL_COMMIT",
-  "release_manifest_file": "/etc/innopool-v2-mainnet/release-manifest.json",
-  "worker_installer_file": "/etc/innopool-v2-mainnet/install_worker_v2.py"
+  "release_manifest_file": "/etc/openpool/release-manifest.json",
+  "worker_installer_file": "/etc/openpool/install_worker_v2.py"
 }

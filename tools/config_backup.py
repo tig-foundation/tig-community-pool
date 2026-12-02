@@ -18,10 +18,10 @@ def main():
     if os.geteuid() != 0:
         raise SystemExit('run as root on the designated primary host')
     os.umask(0o077)
-    config = Path('/etc/innopool-v2-mainnet')
-    root = Path('/opt/innopool-v2-mainnet')
-    exports = Path('/var/lib/innopool-v2-mainnet-backups')
-    with Path('/run/innopool-config-backup.lock').open('w') as lock:
+    config = Path('/etc/openpool')
+    root = Path('/opt/openpool')
+    exports = Path('/var/lib/openpool-backups')
+    with Path('/run/openpool-config-backup.lock').open('w') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         if shutil.disk_usage(exports).free < 25 * 1024**3:
             raise RuntimeError('disk reserve too low')
@@ -38,14 +38,14 @@ def main():
         name = 'configuration-daily-' + stamp
         pending = exports / ('.preparing-' + name)
         pending.mkdir(mode=0o700)
-        with tempfile.TemporaryDirectory(prefix='innopool-config-') as private:
+        with tempfile.TemporaryDirectory(prefix='openpool-config-') as private:
             settings = Path(private) / 'settings.tar'
             with tarfile.open(settings, 'w') as saved:
                 saved.add(config, arcname='config')
                 saved.add('/etc/nginx', arcname='web/nginx')
                 saved.add('/etc/systemd/system/nginx.service.d', arcname='web/nginx-systemd')
                 saved.add(root / 'operations', arcname='operations')
-                for unit in Path('/etc/systemd/system').glob('innopoolv2mainnet*'):
+                for unit in Path('/etc/systemd/system').glob('openpool*'):
                     if unit.is_file() and not unit.is_symlink():
                         saved.add(unit, arcname='units/' + unit.name)
             subprocess.run(['openssl', 'cms', '-encrypt', '-binary', '-aes-256-cbc',
@@ -63,7 +63,7 @@ def main():
             'configuration_encrypted': True, 'database_snapshot_advanced': False,
             'files': {p.name: digest(p) for p in pending.iterdir() if p.is_file()}}
         atomic_json(pending / 'manifest.json', record)
-        group = grp.getgrnam('innopoolbackup').gr_gid
+        group = grp.getgrnam('openpoolbackup').gr_gid
         for path in [pending, *pending.iterdir()]:
             os.chown(path, 0, group)
             path.chmod(0o750 if path.is_dir() else 0o640)

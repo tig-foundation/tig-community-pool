@@ -1,0 +1,31 @@
+[Unit]
+Description=Community Pool mainnet reports
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=openpool
+Group=openpool
+WorkingDirectory=/opt/openpool/releases/REPLACE_TESTED_POOL_COMMIT
+EnvironmentFile=/etc/openpool/collector.env
+ExecStart=/opt/openpool/venv/bin/python tools/observe_reports.py --api-url https://mainnet-api.tig.foundation --collector primary-reports --spool /var/lib/openpool/spool/reports --poll-seconds 60 --recent-rounds 4 --player-id REPLACE_POOL_WALLET --challenge-id c001 --challenge-id c002 --challenge-id c003 --challenge-id c004 --challenge-id c005 --challenge-id c006 --challenge-id c007 --challenge-id c008
+Restart=on-failure
+RestartSec=10
+Slice=openpool.slice
+Nice=10
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectControlGroups=true
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+ReadWritePaths=/var/lib/openpool/spool
+TasksMax=48
+TimeoutStopSec=30
+
+[Install]
+WantedBy=multi-user.target

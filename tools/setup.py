@@ -40,8 +40,8 @@ from openpool.chain import Network
 from openpool.frontend import DEFAULT_POOL_NAME, pool_name
 
 RELEASE = Path(__file__).resolve().parents[1]
-TEMPLATES = RELEASE / 'deploy' / 'v2-mainnet'
-SETTINGS_FOLDER = '/etc/innopool-v2-mainnet'   # where the containers see the files
+TEMPLATES = RELEASE / 'deploy' / 'templates'
+SETTINGS_FOLDER = '/etc/openpool'   # where the containers see the files
 
 NETWORKS = {
     'mainnet': {
@@ -173,7 +173,7 @@ def cloudflare_peers(get):
     lines = ['# Cloudflare edge networks, fetched by setup. Run setup again to refresh them.',
              'real_ip_header CF-Connecting-IP;']
     lines += [f'set_real_ip_from {item};' for item in networks]
-    lines += ['geo $realip_remote_addr $innopool_cloudflare_peer {', '    default 0;']
+    lines += ['geo $realip_remote_addr $openpool_cloudflare_peer {', '    default 0;']
     lines += [f'    {item} 1;' for item in networks]
     lines += ['}']
     return '\n'.join(lines) + '\n'

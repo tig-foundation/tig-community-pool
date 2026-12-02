@@ -4,7 +4,7 @@ After=network-online.target
 
 [Service]
 Type=oneshot
-ExecStart=/usr/bin/python3 /opt/innopool-v2-mainnet/operations/recovery_health.py
+ExecStart=/usr/bin/python3 /opt/openpool/operations/recovery_health.py
 CPUQuota=20%
 MemoryMax=384M
 MemorySwapMax=0

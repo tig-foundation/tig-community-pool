@@ -246,13 +246,13 @@ def basebackup(config):
         started = time.monotonic()
         mounts = [(staging, '/backup', 'rw'), (config['pgpass'], '/run/pgpass', 'ro')]
         connection = ('host=127.0.0.1 port=' + str(config['tunnel_port']) +
-                      ' user=innopool_replication passfile=/run/pgpass'
-                      ' application_name=innopool_basebackup connect_timeout=10')
+                      ' user=openpool_replication passfile=/run/pgpass'
+                      ' application_name=openpool_basebackup connect_timeout=10')
         checked(docker(config, mounts, ['pg_basebackup', '--dbname=' + connection,
             '--pgdata=/backup', '--format=tar', '--compress=client-gzip:1',
             '--wal-method=stream', '--checkpoint=spread', '--max-rate=16M',
             '--manifest-checksums=SHA256', '--no-password'], network='host',
-            name='innopool-v2-basebackup'), timeout=14400)
+            name='openpool-basebackup'), timeout=14400)
         # PG18 validates tar data directly. Extract only its small WAL archive
         # and parse the exact recovery range, without a second full DB copy.
         checked(docker(config, [(staging, '/backup', 'ro')],
@@ -312,10 +312,10 @@ def receive(config):
     wal.mkdir(parents=True, mode=0o700, exist_ok=True)
     command = docker(config, [(wal, '/wal', 'rw'), (config['pgpass'], '/run/pgpass', 'ro')],
         ['pg_receivewal', '--directory=/wal', '--dbname=host=127.0.0.1 port=' +
-         str(config['tunnel_port']) + ' user=innopool_replication passfile=/run/pgpass'
-         ' application_name=innopool_wal_archive connect_timeout=10',
-         '--slot=innopool_germany_archive', '--synchronous', '--status-interval=5',
-         '--no-password'], network='host', memory='128m', name='innopool-v2-receivewal', cpus='0.25')
+         str(config['tunnel_port']) + ' user=openpool_replication passfile=/run/pgpass'
+         ' application_name=openpool_wal_archive connect_timeout=10',
+         '--slot=openpool_archive', '--synchronous', '--status-interval=5',
+         '--no-password'], network='host', memory='128m', name='openpool-receivewal', cpus='0.25')
     os.execvp(command[0], command)
 
 

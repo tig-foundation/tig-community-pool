@@ -5,16 +5,16 @@ Wants=network-online.target
 
 [Service]
 Type=simple
-User=innopoolmainnet
-Group=innopoolmainnet
-WorkingDirectory=/opt/innopool-v2-mainnet/releases/REPLACE_TESTED_POOL_COMMIT
-EnvironmentFile=/etc/innopool-v2-mainnet/collector.env
+User=openpool
+Group=openpool
+WorkingDirectory=/opt/openpool/releases/REPLACE_TESTED_POOL_COMMIT
+EnvironmentFile=/etc/openpool/collector.env
 # Keep the TIG submission credential out of the observer and API environments.
-EnvironmentFile=-/etc/innopool-v2-mainnet/submission.env
-ExecStart=/opt/innopool-v2-mainnet/venv/bin/python tools/run_tig.py --config /etc/innopool-v2-mainnet/coordinator.json
+EnvironmentFile=-/etc/openpool/submission.env
+ExecStart=/opt/openpool/venv/bin/python tools/run_tig.py --config /etc/openpool/coordinator.json
 Restart=on-failure
 RestartSec=10
-Slice=innopoolv2mainnet.slice
+Slice=openpool.slice
 Nice=10
 UMask=0077
 NoNewPrivileges=true
@@ -25,7 +25,7 @@ ProtectKernelTunables=true
 ProtectControlGroups=true
 CapabilityBoundingSet=
 RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
-ReadWritePaths=/var/lib/innopool-v2-mainnet/spool
+ReadWritePaths=/var/lib/openpool/spool
 TasksMax=48
 TimeoutStopSec=30
 

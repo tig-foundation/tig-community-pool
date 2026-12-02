@@ -17,12 +17,12 @@ ENV PYTHONUNBUFFERED=1 \
 # volume is mounted, Docker gives it the folder's owner and permissions, so
 # the server needs no pool account and no folders of its own. Each spool is
 # readable by the pool account only; nginx reads the website files.
-RUN groupadd --system --gid 10001 tigcomm \
- && useradd --system --uid 10001 --gid 10001 --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin tigcomm \
- && install -d -m 0700 -o 10001 -g 10001 /var/lib/innopool-v2-mainnet/spool/blocks \
-      /var/lib/innopool-v2-mainnet/spool/reports /var/lib/innopool-v2-mainnet/spool/funding \
-      /var/lib/innopool-v2-mainnet/spool/custody /var/lib/innopool-v2-mainnet/spool/starter-credit \
- && install -d -m 0755 -o 10001 -g 10001 /opt/innopool-v2-mainnet/web
+RUN groupadd --system --gid 10001 openpool \
+ && useradd --system --uid 10001 --gid 10001 --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin openpool \
+ && install -d -m 0700 -o 10001 -g 10001 /var/lib/openpool/spool/blocks \
+      /var/lib/openpool/spool/reports /var/lib/openpool/spool/funding \
+      /var/lib/openpool/spool/custody /var/lib/openpool/spool/starter-credit \
+ && install -d -m 0755 -o 10001 -g 10001 /opt/openpool/web
 
 # Add-ons first, in their own layer: rebuilding after a code change reuses
 # this layer unless the requirements themselves changed.
@@ -32,7 +32,7 @@ RUN pip install -r /tmp/requirements.txt && rm /tmp/requirements.txt
 # The release, at the same path as a systemd installation's release folder.
 ARG POOL_COMMIT
 RUN test -n "$POOL_COMMIT" || { echo "build with --build-arg POOL_COMMIT=<full commit>" >&2; exit 1; }
-WORKDIR /opt/innopool-v2-mainnet/releases/${POOL_COMMIT}
+WORKDIR /opt/openpool/releases/${POOL_COMMIT}
 COPY openpool openpool
 COPY tools tools
 COPY deploy deploy

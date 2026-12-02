@@ -3,8 +3,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 import hashlib,json,os,shutil,subprocess,tarfile,time
 os.umask(0o077)
-CONFIG=Path('/etc/innopool-v2-mainnet')
-ROOT=Path('/var/lib/innopool-v2-mainnet/primary-continuous')
+CONFIG=Path('/etc/openpool')
+ROOT=Path('/var/lib/openpool/primary-continuous')
 config=json.loads((CONFIG/'continuous-backup.json').read_text())
 HOSTS=json.loads((CONFIG/'deployment.json').read_text()).get('hosts') or {}
 seal=json.loads((ROOT/'rehearsal-seal.json').read_text())
@@ -45,11 +45,11 @@ for path in (ROOT/'wal').iterdir():
   os.chown(archive_wal/path.name,999,999)
 os.chown(archive_wal,999,999)
 assert (archive_wal/seal['wal_segment']).is_file()
-name='innopool-v2-pitr-rehearsal'
+name='openpool-pitr-rehearsal'
 command=['docker','run','-d','--name',name,'--network=none','--read-only','--user=999:999','--cap-drop=ALL','--security-opt=no-new-privileges','--cpus=1','--memory=1g','--memory-swap=1g','--pids-limit=128','--shm-size=128m','--tmpfs=/tmp:rw,nosuid,size=128m','--mount',f'type=bind,src={target},dst=/restore','--mount',f'type=bind,src={archive_wal},dst=/archive,readonly','--entrypoint=postgres',image,'-D','/restore','-c',"listen_addresses=",'-c','unix_socket_directories=/tmp','-c','shared_buffers=128MB','-c',"restore_command=cp /archive/%f %p",'-c','recovery_target_name='+seal['restore_point'],'-c','recovery_target_action=pause','-c','default_transaction_read_only=on']
 subprocess.run(command,check=True,stdout=subprocess.DEVNULL)
 def sql(query):
- return subprocess.run(['docker','exec',name,'psql','-h','/tmp','-U','postgres','-d','innopool_v2_mainnet','-v','ON_ERROR_STOP=1','-At','-c',query],capture_output=True,text=True,check=True,timeout=90).stdout.strip()
+ return subprocess.run(['docker','exec',name,'psql','-h','/tmp','-U','postgres','-d','openpool','-v','ON_ERROR_STOP=1','-At','-c',query],capture_output=True,text=True,check=True,timeout=90).stdout.strip()
 try:
  deadline=time.monotonic()+900
  while True:

@@ -48,8 +48,8 @@ def pending_snapshot_health(data, now, maximum_age_seconds=300):
 
 
 def backup_health(role):
-    config = Path('/etc/innopool-v2-mainnet')
-    data = Path('/var/lib/innopool-v2-mainnet')
+    config = Path('/etc/openpool')
+    data = Path('/var/lib/openpool')
     now = datetime.now(timezone.utc)
     result = {'checked_at_utc': now.isoformat(), 'issues': [],
               'primary_commits_wait_for_recovery': False}
@@ -75,9 +75,9 @@ def backup_health(role):
                     cursor.execute("SET statement_timeout='10s'")
                     cursor.execute('SHOW synchronous_standby_names')
                     required = cursor.fetchone()[0]
-                    cursor.execute("SELECT rolname,rolconfig FROM pg_roles WHERE rolname IN ('innopool_runtime','innopool_owner')")
+                    cursor.execute("SELECT rolname,rolconfig FROM pg_roles WHERE rolname IN ('openpool_runtime','openpool_owner')")
                     roles = dict(cursor.fetchall())
-                    protected = (required == 'FIRST 1 (innopool_wal_archive)' and len(roles) == 2
+                    protected = (required == 'FIRST 1 (openpool_wal_archive)' and len(roles) == 2
                                  and all('synchronous_commit=on' in (value or []) for value in roles.values()))
                     result['primary_commits_wait_for_recovery'] = protected
                     if not protected:
@@ -87,7 +87,7 @@ def backup_health(role):
                         extract(epoch FROM clock_timestamp()-r.reply_time)::float,
                         pg_wal_lsn_diff(pg_current_wal_lsn(),s.restart_lsn)::bigint
                         FROM pg_replication_slots s LEFT JOIN pg_stat_replication r ON r.pid=s.active_pid
-                        WHERE s.slot_name='innopool_germany_archive'""")
+                        WHERE s.slot_name='openpool_archive'""")
                     row = cursor.fetchone()
             if not row:
                 issues.append('continuous backup replication slot is missing')
@@ -103,7 +103,7 @@ def backup_health(role):
                     issues.append('replication slot is approaching its 4 GiB retention limit')
         except Exception as error:
             issues.append('continuous backup query failed: ' + type(error).__name__)
-        exports = Path('/var/lib/innopool-v2-mainnet-backups')
+        exports = Path('/var/lib/openpool-backups')
         age_file(exports / 'latest-configuration.json', 'created_at_utc', 30,
                  'encrypted configuration backup')
         names = ('config-backup',)
@@ -122,7 +122,7 @@ def backup_health(role):
         names = ('basebackup', 'backup-pull', *evidence_jobs)
         evidence_timer = 'pending-evidence.timer' if mode == 'pending' else 'evidence-pull.timer'
         for name in ('wal-tunnel', 'wal', 'basebackup.timer', evidence_timer, 'backup-pull.timer'):
-            unit = 'innopoolv2mainnet-' + name + ('' if name.endswith('.timer') else '.service')
+            unit = 'openpool-' + name + ('' if name.endswith('.timer') else '.service')
             state = subprocess.run(['systemctl', 'is-active', unit], capture_output=True,
                                    text=True, timeout=10).stdout.strip()
             if state != 'active':
@@ -146,15 +146,15 @@ def backup_health(role):
     else:
         raise ValueError('unknown deployment role')
     for name in names:
-        status = subprocess.run(['systemctl', 'show', 'innopoolv2mainnet-' + name + '.service',
+        status = subprocess.run(['systemctl', 'show', 'openpool-' + name + '.service',
                                  '--value', '-p', 'Result'], capture_output=True, text=True, timeout=10)
         if status.returncode or status.stdout.strip() != 'success':
             issues.append(name + ' last run failed; inspect its protected service journal')
     if role == 'primary':
         # The restricted pull carries this non-secret record to Germany. Publish
         # only after every check, including failed recent timer executions.
-        path = Path('/var/lib/innopool-v2-mainnet-backups/continuous-health.json')
+        path = Path('/var/lib/openpool-backups/continuous-health.json')
         atomic_json(path, result)
-        os.chown(path, 0, grp.getgrnam('innopoolbackup').gr_gid)
+        os.chown(path, 0, grp.getgrnam('openpoolbackup').gr_gid)
         path.chmod(0o640)
     return result

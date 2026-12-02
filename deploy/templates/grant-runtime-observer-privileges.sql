@@ -1,0 +1,30 @@
+-- Run as the openpool schema owner after applying migrations.
+-- Public funding collection must bind its immutable player ID. Runtime block
+-- status and round-coverage reads also need to see the operator's gap waiver.
+GRANT INSERT ON TABLE openpool.protocol_identity TO openpool_runtime;
+GRANT INSERT ON TABLE openpool.custody_opening_baselines TO openpool_runtime;
+GRANT SELECT ON TABLE openpool.observation_gap_waivers TO openpool_runtime;
+-- Migration 018: the block observer maintains the chunk index; status and
+-- health reads may inspect the retention floors and runs. Without these the
+-- recorder fails every block after the migration (seen 8 October 2026).
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE openpool.chunk_last_ref TO openpool_observer, openpool_runtime;
+GRANT SELECT ON TABLE openpool.retention_floors, openpool.retention_runs TO openpool_observer, openpool_runtime;
+-- Migration 020: metadata only; workers fetch the public binary directly.
+GRANT SELECT, INSERT ON TABLE openpool.reservation_binaries TO openpool_runtime;
+GRANT SELECT ON TABLE openpool.compact_block_copies TO openpool_observer, openpool_runtime;
+
+-- Migration 022: operators alone append replay proofs; services can read them.
+REVOKE ALL ON TABLE openpool.observation_conflict_resolutions, openpool.unresolved_observation_conflicts FROM openpool_observer, openpool_runtime;
+GRANT SELECT ON TABLE openpool.observation_conflict_resolutions, openpool.unresolved_observation_conflicts TO openpool_observer, openpool_runtime;
+
+-- Migration 023: block status and round coverage read the missing-block
+-- tolerance; only the owner role appends policy revisions.
+GRANT SELECT ON TABLE openpool.missing_block_policies TO openpool_observer, openpool_runtime;
+
+-- Migration 024: the coordinator remembers checked archives and reuses them.
+GRANT SELECT, INSERT ON TABLE openpool.verified_binaries TO openpool_runtime;
+-- Migration 025: the coordinator records and reads whole-network selection references.
+GRANT SELECT, INSERT ON TABLE openpool.reference_captures TO openpool_runtime;
+-- Migration 027: the API appends spending caps; reservations, sends and health checks read them.
+GRANT SELECT, INSERT ON TABLE openpool.spending_caps TO openpool_runtime;
+GRANT SELECT ON TABLE openpool.spending_caps TO openpool_observer;

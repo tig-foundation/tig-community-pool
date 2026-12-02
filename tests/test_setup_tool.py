@@ -10,7 +10,7 @@ from unittest.mock import patch
 COMMIT = 'a' * 40
 WORKER_COMMIT = 'b' * 40
 INSTALLER = b'# the worker installer\n'
-SETTINGS = """POOL_TAG=mainnet-community-pool-20261201
+SETTINGS = """POOL_TAG=v1.0.0
 WORKER_TAG=mainnet-community-pool-worker-20261201
 POOL_COMMIT={commit}
 POOL_HOST=testpool.example.org
@@ -56,8 +56,8 @@ class SetupToolTests(unittest.TestCase):
         (self.release / 'BUILD_COMMIT').write_text(COMMIT + '\n')
         self.folder = root / 'config'
         self.folder.mkdir(mode=0o700)
-        (self.folder / 'owner-dsn').write_text('postgresql://innopool_owner:pw1@db:5432/innopool_v2_mainnet\n')
-        (self.folder / 'runtime-dsn').write_text('postgresql://innopool_runtime:pw2@db:5432/innopool_v2_mainnet\n')
+        (self.folder / 'owner-dsn').write_text('postgresql://openpool_owner:pw1@db:5432/openpool\n')
+        (self.folder / 'runtime-dsn').write_text('postgresql://openpool_runtime:pw2@db:5432/openpool\n')
         self.settings = root / 'deploy.env'
         self.write_settings()
         patcher = patch.object(self.tool, 'RELEASE', self.release)
@@ -104,7 +104,7 @@ class SetupToolTests(unittest.TestCase):
         self.assertEqual(self.env('network.env'), {'TIG_API_URL': 'https://testnet-api.tig.foundation', 'CHAIN_ID': '84532',
             'TIG_TOKEN': '0x3366feee9bbe5b830df9e1fa743828732b13959a', 'CUSTODY_POLL_SECONDS': '5',
             'CUSTODY_BATCH_SIZE': '200', 'CUSTODY_RPC_INTERVAL_SECONDS': '0.5'})
-        self.assertEqual(self.env('owner.env')['OPENPOOL_DATABASE_DSN'], 'postgresql://innopool_owner:pw1@db:5432/innopool_v2_mainnet')
+        self.assertEqual(self.env('owner.env')['OPENPOOL_DATABASE_DSN'], 'postgresql://openpool_owner:pw1@db:5432/openpool')
         self.assertEqual(len(self.env('runtime.env')['OPENPOOL_OPERATOR_TOKEN']), 64)
         manifest = self.read_json('release-manifest.json')
         self.assertEqual((manifest['worker']['commit'], manifest['worker']['installer_sha256'], manifest['runtime_version']),

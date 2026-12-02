@@ -38,9 +38,9 @@ MAX_MANIFEST = 4 * 1024**2
 MAX_MANIFESTS = 10000
 MAX_FILES = 100000
 MAX_RAW = 64 * 1024**2
-# The old name stays on purpose: it is stamped into every evidence backup,
-# and backups written by earlier releases must stay readable.
-FORMAT = 'innopool-pending-evidence-v1'
+# Stamped into every evidence backup; a backup with another format name is
+# refused, so keep it unless every older backup can be left behind.
+FORMAT = 'openpool-pending-evidence-v1'
 
 
 def now():
@@ -383,7 +383,7 @@ def restore_snapshot(snapshot, target):
 
 def database_barrier():
     import psycopg2
-    password = Path('/etc/innopool-v2-mainnet/postgres-password').read_text().strip()
+    password = Path('/etc/openpool/postgres-password').read_text().strip()
     with psycopg2.connect(host='127.0.0.1', port=55440, user='postgres', dbname='postgres',
             password=password, connect_timeout=5) as connection:
         connection.set_session(readonly=True, autocommit=True)
@@ -397,8 +397,8 @@ def database_barrier():
             while True:
                 cursor.execute("""SELECT r.flush_lsn::text FROM pg_replication_slots s
                     JOIN pg_stat_replication r ON r.pid=s.active_pid
-                    WHERE s.slot_name='innopool_germany_archive' AND s.active
-                    AND r.application_name='innopool_wal_archive'""")
+                    WHERE s.slot_name='openpool_archive' AND s.active
+                    AND r.application_name='openpool_wal_archive'""")
                 row = cursor.fetchone()
                 if row and row[0] and lsn(row[0]) >= lsn(boundary):
                     return {'system_identifier': identifier, 'source_lsn': boundary,
@@ -464,13 +464,13 @@ def main():
     if args.action == 'export':
         if os.geteuid() != 0 or os.environ.get('SSH_ORIGINAL_COMMAND') != 'export-pending-v1':
             raise SystemExit('export requires the dedicated forced SSH command')
-        export_snapshot('/var/lib/innopool-v2-mainnet/spool', sys.stdout.buffer, database_barrier)
+        export_snapshot('/var/lib/openpool/spool', sys.stdout.buffer, database_barrier)
     elif args.action == 'receive':
         if os.geteuid() != 0 or args.config is None:
             raise SystemExit('receive requires root and a protected config file')
         config = json.loads(args.config.read_text())
         # The source must be the primary recorded in this host's deployment record.
-        hosts = json.loads(Path('/etc/innopool-v2-mainnet/deployment.json').read_text()).get('hosts') or {}
+        hosts = json.loads(Path('/etc/openpool/deployment.json').read_text()).get('hosts') or {}
         if config['minimum_free_gib'] < 35 or not hosts.get('primary') or config['source_host'] != hosts['primary']:
             raise SystemExit('invalid pending backup safety configuration: the source must be the recorded primary host')
         print(json.dumps(receive(config)))

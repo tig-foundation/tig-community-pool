@@ -1,11 +1,11 @@
 [Unit]
 Description=Copy and verify pending protocol evidence from the primary
-After=network-online.target innopoolv2mainnet-wal.service
+After=network-online.target openpool-wal.service
 Wants=network-online.target
 
 [Service]
 Type=oneshot
-ExecStart=/usr/bin/python3 /opt/innopool-v2-mainnet/operations/pending_evidence.py receive --config=/etc/innopool-v2-mainnet/pending-evidence.json
+ExecStart=/usr/bin/python3 /opt/openpool/operations/pending_evidence.py receive --config=/etc/openpool/pending-evidence.json
 CPUQuota=50%
 MemoryMax=768M
 MemorySwapMax=0

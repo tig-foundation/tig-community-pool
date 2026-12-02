@@ -7,14 +7,14 @@
 # Values such as ${POOL_COMMIT} come from the deploy settings file, passed
 # with --env-file.
 
-name: tigcomm-pool
+name: openpool
 
 # Shared by every pool program: the same image, which runs as its own pool
 # account, and the same restrictions the systemd units apply. The settings
 # files mounted below are not secret, so they only need to be readable by
 # everyone; the secrets come from the .env files, which compose reads as root.
 x-pool: &pool
-  image: tigcomm-pool:${POOL_COMMIT:?POOL_COMMIT is not set}
+  image: openpool:${POOL_COMMIT:?POOL_COMMIT is not set}
   read_only: true           # like ProtectSystem=strict: nothing in the image can be changed
   tmpfs: [/tmp]              # like PrivateTmp=true
   cap_drop: [ALL]            # like CapabilityBoundingSet= (empty)
@@ -57,12 +57,12 @@ services:
     env_file: ${POOL_CONFIG_DIR}/owner.env
     restart: "no"
     volumes:
-      - spool-starter-credit:/var/lib/innopool-v2-mainnet/spool/starter-credit
+      - spool-starter-credit:/var/lib/openpool/spool/starter-credit
     command: [python, tools/initialize_testnet_credit.py,
               --api-url, "${TIG_API_URL}",
               --player-id, "${POOL_WALLET}",
               --actor, "${OPERATOR}",
-              --spool, /var/lib/innopool-v2-mainnet/spool/starter-credit]
+              --spool, /var/lib/openpool/spool/starter-credit]
 
   # One-off job: copies this release's website style and script files into
   # the folder nginx serves them from, keeping earlier releases' files so
@@ -72,17 +72,17 @@ services:
     network_mode: none
     restart: "no"
     volumes:
-      - web:/opt/innopool-v2-mainnet/web
-    command: [python, tools/install_web_assets.py, --into, /opt/innopool-v2-mainnet/web]
+      - web:/opt/openpool/web
+    command: [python, tools/install_web_assets.py, --into, /opt/openpool/web]
 
   # The API: website, members' workers and the operator page.
   api:
     <<: *pool
     env_file: ${POOL_CONFIG_DIR}/runtime.env
     volumes:
-      - ${POOL_CONFIG_DIR}/service.json:/etc/innopool-v2-mainnet/service.json:ro
-      - ${POOL_CONFIG_DIR}/release-manifest.json:/etc/innopool-v2-mainnet/release-manifest.json:ro
-      - ${POOL_CONFIG_DIR}/install_worker_v2.py:/etc/innopool-v2-mainnet/install_worker_v2.py:ro
+      - ${POOL_CONFIG_DIR}/service.json:/etc/openpool/service.json:ro
+      - ${POOL_CONFIG_DIR}/release-manifest.json:/etc/openpool/release-manifest.json:ro
+      - ${POOL_CONFIG_DIR}/install_worker_v2.py:/etc/openpool/install_worker_v2.py:ro
     # The API believes the forwarded headers (that the visitor came in over
     # HTTPS) only from nginx's address on the web network.
     command: [python, -m, uvicorn, "openpool.service:application", --factory,
@@ -112,12 +112,12 @@ services:
   blocks:
     <<: *collector
     volumes:
-      - spool-blocks:/var/lib/innopool-v2-mainnet/spool/blocks
+      - spool-blocks:/var/lib/openpool/spool/blocks
     command: [python, tools/observe_tig.py,
               --api-url, "${TIG_API_URL:?TIG_API_URL is not set}",
-              --collector, mainnet-primary,
+              --collector, primary,
               --pool-player-id, "${POOL_WALLET:?POOL_WALLET is not set}",
-              --spool, /var/lib/innopool-v2-mainnet/spool/blocks,
+              --spool, /var/lib/openpool/spool/blocks,
               --launch-height, "${TIG_START_HEIGHT:?TIG_START_HEIGHT is not set}",
               --poll-seconds, "3"]
 
@@ -125,11 +125,11 @@ services:
   reports:
     <<: *collector
     volumes:
-      - spool-reports:/var/lib/innopool-v2-mainnet/spool/reports
+      - spool-reports:/var/lib/openpool/spool/reports
     command: [python, tools/observe_reports.py,
               --api-url, "${TIG_API_URL}",
-              --collector, mainnet-primary-reports,
-              --spool, /var/lib/innopool-v2-mainnet/spool/reports,
+              --collector, primary-reports,
+              --spool, /var/lib/openpool/spool/reports,
               --poll-seconds, "60", --recent-rounds, "4",
               --player-id, "${POOL_WALLET}",
               --challenge-id, c001, --challenge-id, c002, --challenge-id, c003, --challenge-id, c004,
@@ -139,11 +139,11 @@ services:
   funding:
     <<: *collector
     volumes:
-      - spool-funding:/var/lib/innopool-v2-mainnet/spool/funding
+      - spool-funding:/var/lib/openpool/spool/funding
     command: [python, tools/observe_funding.py,
               --api-url, "${TIG_API_URL}",
               --player-id, "${POOL_WALLET}",
-              --spool, /var/lib/innopool-v2-mainnet/spool/funding,
+              --spool, /var/lib/openpool/spool/funding,
               --poll-seconds, "15"]
 
   # Collector: watches the pool wallet on Base from the Base start height on.
@@ -153,7 +153,7 @@ services:
   custody:
     <<: *collector
     volumes:
-      - spool-custody:/var/lib/innopool-v2-mainnet/spool/custody
+      - spool-custody:/var/lib/openpool/spool/custody
     command: [python, tools/observe_custody.py,
               --chain-id, "${CHAIN_ID:?CHAIN_ID is not set}",
               --token, "${TIG_TOKEN:?TIG_TOKEN is not set}",
@@ -162,7 +162,7 @@ services:
               --start-height, "${BASE_START_HEIGHT:?BASE_START_HEIGHT is not set}",
               --baseline-actor, "${OPERATOR:?OPERATOR is not set}",
               --baseline-reason, "${OPENING_REASON:?OPENING_REASON is not set}",
-              --spool, /var/lib/innopool-v2-mainnet/spool/custody,
+              --spool, /var/lib/openpool/spool/custody,
               --poll-seconds, "${CUSTODY_POLL_SECONDS:?CUSTODY_POLL_SECONDS is not set}",
               --batch-size, "${CUSTODY_BATCH_SIZE:?CUSTODY_BATCH_SIZE is not set}",
               --rpc-interval-seconds, "${CUSTODY_RPC_INTERVAL_SECONDS:?CUSTODY_RPC_INTERVAL_SECONDS is not set}"]
@@ -182,9 +182,9 @@ services:
       - path: ${POOL_CONFIG_DIR}/submission.env
         required: false
     volumes:
-      - ${POOL_CONFIG_DIR}/coordinator.json:/etc/innopool-v2-mainnet/coordinator.json:ro
-      - ${POOL_CONFIG_DIR}/release-manifest.json:/etc/innopool-v2-mainnet/release-manifest.json:ro
-    command: [python, tools/run_tig.py, --config, /etc/innopool-v2-mainnet/coordinator.json]
+      - ${POOL_CONFIG_DIR}/coordinator.json:/etc/openpool/coordinator.json:ro
+      - ${POOL_CONFIG_DIR}/release-manifest.json:/etc/openpool/release-manifest.json:ro
+    command: [python, tools/run_tig.py, --config, /etc/openpool/coordinator.json]
 
   # The web server: takes visitors' connections from Cloudflare on ports 80
   # and 443 and passes them to the API. Its settings are written beforehand:
@@ -208,8 +208,8 @@ services:
     pids_limit: 48
     volumes:
       - ${POOL_CONFIG_DIR}/nginx:/etc/nginx/conf.d:ro
-      - ${POOL_CONFIG_DIR}/tls:/etc/innopool-v2-mainnet/tls:ro
-      - web:/opt/innopool-v2-mainnet/web:ro
+      - ${POOL_CONFIG_DIR}/tls:/etc/openpool/tls:ro
+      - web:/opt/openpool/web:ro
     ports: ["80:80", "443:443"]
     networks:
       web:
@@ -243,19 +243,19 @@ networks:
 volumes:
   spool-blocks:          # raw copies of everything the blocks collector reads
     external: true
-    name: tigcomm-pool_spool-blocks
+    name: openpool_spool-blocks
   spool-reports:         # ... the reports collector
     external: true
-    name: tigcomm-pool_spool-reports
+    name: openpool_spool-reports
   spool-funding:         # ... the funding collector
     external: true
-    name: tigcomm-pool_spool-funding
+    name: openpool_spool-funding
   spool-custody:         # ... the custody collector
     external: true
-    name: tigcomm-pool_spool-custody
+    name: openpool_spool-custody
   spool-starter-credit:  # testnet: the evidence for the free fee credit
     external: true
-    name: tigcomm-pool_spool-starter-credit
+    name: openpool_spool-starter-credit
   web:                   # the website's style and script files, every release's
     external: true
-    name: tigcomm-pool_web
+    name: openpool_web

@@ -76,8 +76,8 @@ class RecoveryHealthTests(unittest.TestCase):
     def test_pending_mode_checks_its_timer_and_does_not_require_full_copy_jobs(self):
         calls = []
         def local_path(value):
-            return {'/etc/innopool-v2-mainnet': self.config,
-                '/var/lib/innopool-v2-mainnet': self.data}.get(str(value), Path(value))
+            return {'/etc/openpool': self.config,
+                '/var/lib/openpool': self.data}.get(str(value), Path(value))
         def command(args, **kwargs):
             calls.append(args)
             return SimpleNamespace(returncode=0, stdout='active\n' if 'is-active' in args else 'success\n')
@@ -97,8 +97,8 @@ class RecoveryHealthTests(unittest.TestCase):
         record['completed_at_utc'] = (pending.now() - timedelta(days=2)).isoformat()
         path.write_text(json.dumps(record))
         def local_path(value):
-            return {'/etc/innopool-v2-mainnet': self.config,
-                '/var/lib/innopool-v2-mainnet': self.data}.get(str(value), Path(value))
+            return {'/etc/openpool': self.config,
+                '/var/lib/openpool': self.data}.get(str(value), Path(value))
         with patch.object(health, 'Path', side_effect=local_path), \
                 patch.object(health.subprocess, 'run', return_value=SimpleNamespace(returncode=0, stdout='active\n')):
             result = health.backup_health('recovery')

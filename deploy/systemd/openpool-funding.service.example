@@ -1,0 +1,31 @@
+[Unit]
+Description=Community Pool mainnet funding
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=openpool
+Group=openpool
+WorkingDirectory=/opt/openpool/releases/REPLACE_TESTED_POOL_COMMIT
+EnvironmentFile=/etc/openpool/collector.env
+ExecStart=/opt/openpool/venv/bin/python tools/observe_funding.py --api-url https://mainnet-api.tig.foundation --player-id REPLACE_POOL_WALLET --spool /var/lib/openpool/spool/funding --poll-seconds 15
+Restart=on-failure
+RestartSec=10
+Slice=openpool.slice
+Nice=10
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectControlGroups=true
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+ReadWritePaths=/var/lib/openpool/spool
+TasksMax=48
+TimeoutStopSec=30
+
+[Install]
+WantedBy=multi-user.target

@@ -20,10 +20,10 @@ CREATE TRIGGER prevent_truncate BEFORE TRUNCATE ON runtime_images
     FOR EACH STATEMENT EXECUTE FUNCTION immutable_record();
 DO $$
 BEGIN
-    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'innopool_runtime') THEN
-        GRANT SELECT, INSERT ON TABLE runtime_images TO innopool_runtime;
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'openpool_runtime') THEN
+        GRANT SELECT, INSERT ON TABLE runtime_images TO openpool_runtime;
     END IF;
-    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'innopool_observer') THEN
-        GRANT SELECT ON TABLE runtime_images TO innopool_observer;
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'openpool_observer') THEN
+        GRANT SELECT ON TABLE runtime_images TO openpool_observer;
     END IF;
 END $$;

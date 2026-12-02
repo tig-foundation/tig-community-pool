@@ -11,9 +11,9 @@
 # setup), and EXTRA_COMPOSE_FILE if the settings name one (on testnet, the
 # practice database).
 set -eu
-SETTINGS=/root/innopool-deploy.env
+SETTINGS=/root/openpool-deploy.env
 . "$SETTINGS"
-CONFIG=${POOL_CONFIG_DIR:-/etc/innopool-v2-mainnet}
+CONFIG=${POOL_CONFIG_DIR:-/etc/openpool}
 
 if [ "${1:-}" = setup ]; then
     shift
@@ -21,13 +21,13 @@ if [ "${1:-}" = setup ]; then
     # write the root-only settings folder, with nothing else allowed.
     exec docker run --rm --user 0:0 --read-only --tmpfs /tmp --cap-drop ALL \
         --security-opt no-new-privileges:true \
-        -v "$SETTINGS:/run/pool/deploy.env:ro" -v "$CONFIG:/etc/innopool-v2-mainnet" \
-        "tigcomm-pool:$POOL_COMMIT" \
-        python tools/setup.py --settings /run/pool/deploy.env --folder /etc/innopool-v2-mainnet "$@"
+        -v "$SETTINGS:/run/pool/deploy.env:ro" -v "$CONFIG:/etc/openpool" \
+        "openpool:$POOL_COMMIT" \
+        python tools/setup.py --settings /run/pool/deploy.env --folder /etc/openpool "$@"
 fi
 
 if [ -n "${EXTRA_COMPOSE_FILE:-}" ]; then
     set -- -f "$EXTRA_COMPOSE_FILE" "$@"
 fi
 exec docker compose --env-file "$SETTINGS" --env-file "$CONFIG/network.env" \
-    -f "/opt/innopool-v2-mainnet/releases/$POOL_COMMIT/deploy/compose/compose.yml" "$@"
+    -f "/opt/openpool/releases/$POOL_COMMIT/deploy/compose/compose.yml" "$@"

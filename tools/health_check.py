@@ -1,7 +1,7 @@
 """Local health record and disk guard for a mainnet host; no external notifications.
 
-Installed as /opt/innopool-v2-mainnet/operations/mainnet_health_check.py and run by
-innopoolv2mainnet-health.service every five minutes. Block history is judged by
+Installed as /opt/openpool/operations/mainnet_health_check.py and run by
+openpool-health.service every five minutes. Block history is judged by
 the deployed missing-block tolerance: rounds held because their missing blocks
 exceed the policy, a current round that already exceeds it, and unresolved
 conflicting heights are issues; tolerated or waived gaps are recorded only.
@@ -16,9 +16,9 @@ import sys
 import time
 
 sys.dont_write_bytecode = True
-BASE = Path('/opt/innopool-v2-mainnet')
-CONFIG = Path('/etc/innopool-v2-mainnet')
-DATA = Path('/var/lib/innopool-v2-mainnet')
+BASE = Path('/opt/openpool')
+CONFIG = Path('/etc/openpool')
+DATA = Path('/var/lib/openpool')
 DISK_RESERVE = 25 * 1024 ** 3
 FRESHNESS_SECONDS = 180
 
@@ -49,7 +49,7 @@ def block_issues(status, now):
 
 
 def application_directory():
-    application = Path(subprocess.check_output(['systemctl', 'show', 'innopoolv2mainnet-api.service', '--value',
+    application = Path(subprocess.check_output(['systemctl', 'show', 'openpool-api.service', '--value',
                                                 '-p', 'WorkingDirectory'], text=True).strip())
     assert application.parent == BASE / 'releases'
     assert len(application.name) == 40 and all(x in '0123456789abcdef' for x in application.name)
@@ -82,13 +82,13 @@ def main():
     if free < DISK_RESERVE:
         # These are unfunded preparation collectors. Preserve all existing evidence
         # and the OS reserve instead of consuming the last free disk space.
-        subprocess.run(['systemctl', 'stop', 'innopoolv2mainnet-blocks.service',
-                        'innopoolv2mainnet-reports.service'], check=True, timeout=90)
+        subprocess.run(['systemctl', 'stop', 'openpool-blocks.service',
+                        'openpool-reports.service'], check=True, timeout=90)
         issues.append('disk reserve below 25 GiB; preparation collectors stopped; expand storage before resuming')
     names = ['db', 'blocks', 'reports'] + (['api'] if role == 'primary' else [])
     services = {}
     for name in names:
-        result = subprocess.run(['systemctl', 'is-active', f'innopoolv2mainnet-{name}.service'],
+        result = subprocess.run(['systemctl', 'is-active', f'openpool-{name}.service'],
                                 capture_output=True, text=True, timeout=10)
         services[name] = result.stdout.strip()
         if services[name] != 'active':

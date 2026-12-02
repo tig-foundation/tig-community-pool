@@ -87,4 +87,4 @@ def verify(root):
 
 if __name__ == '__main__':
     os.umask(0o077)
-    print(json.dumps(verify(Path('/var/lib/innopool-v2-mainnet/primary-evidence'))), flush=True)
+    print(json.dumps(verify(Path('/var/lib/openpool/primary-evidence'))), flush=True)

@@ -1,0 +1,15 @@
+[Unit]
+Description=Community Pool evidence retention under the recorded policy
+After=openpool-db.service
+Requires=openpool-db.service
+[Service]
+UMask=0077
+CPUQuota=50%
+MemoryMax=1G
+MemorySwapMax=0
+Nice=10
+Type=oneshot
+EnvironmentFile=/etc/openpool/retention.env
+WorkingDirectory=/opt/openpool/releases/REPLACE_TESTED_POOL_COMMIT
+ExecStart=/opt/openpool/venv/bin/python tools/retain_evidence.py --backup-proof /var/lib/openpool/backup-proof/latest.json --spool /var/lib/openpool/spool/blocks --capture-spool funding_captures=/var/lib/openpool/spool/funding --capture-spool chain_captures=/var/lib/openpool/spool/custody
+TimeoutStartSec=2h

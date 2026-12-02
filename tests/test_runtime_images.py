@@ -140,7 +140,7 @@ class RecordTests(DatabaseCase):
         # The deployment grant file is release-paired and unchanged; the migration itself grants the new
         # table once the roles exist. A disposable test database has no such roles until this test adds them.
         with self.db.transaction() as cursor:
-            for role in ("innopool_runtime", "innopool_observer"):
+            for role in ("openpool_runtime", "openpool_observer"):
                 cursor.execute("SELECT 1 FROM pg_roles WHERE rolname=%s", (role,))
                 if not cursor.fetchone():
                     cursor.execute("CREATE ROLE " + role + " NOLOGIN")
@@ -148,11 +148,11 @@ class RecordTests(DatabaseCase):
         self.db.migrate()
         benchmarks.initialize_accounts(self.db)
         with self.db.transaction() as cursor:
-            cursor.execute("""SELECT has_table_privilege('innopool_runtime','openpool.runtime_images','SELECT') AS runtime_select,
-                has_table_privilege('innopool_runtime','openpool.runtime_images','INSERT') AS runtime_insert,
-                has_table_privilege('innopool_runtime','openpool.runtime_images','DELETE') AS runtime_delete,
-                has_table_privilege('innopool_observer','openpool.runtime_images','SELECT') AS observer_select,
-                has_table_privilege('innopool_observer','openpool.runtime_images','INSERT') AS observer_insert""")
+            cursor.execute("""SELECT has_table_privilege('openpool_runtime','openpool.runtime_images','SELECT') AS runtime_select,
+                has_table_privilege('openpool_runtime','openpool.runtime_images','INSERT') AS runtime_insert,
+                has_table_privilege('openpool_runtime','openpool.runtime_images','DELETE') AS runtime_delete,
+                has_table_privilege('openpool_observer','openpool.runtime_images','SELECT') AS observer_select,
+                has_table_privilege('openpool_observer','openpool.runtime_images','INSERT') AS observer_insert""")
             self.assertEqual(dict(cursor.fetchone()), {"runtime_select": True, "runtime_insert": True, "runtime_delete": False,
                                                        "observer_select": True, "observer_insert": False})
 

@@ -1,0 +1,31 @@
+[Unit]
+Description=Community Pool mainnet blocks
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=openpool
+Group=openpool
+WorkingDirectory=/opt/openpool/releases/REPLACE_TESTED_POOL_COMMIT
+EnvironmentFile=/etc/openpool/collector.env
+ExecStart=/opt/openpool/venv/bin/python tools/observe_tig.py --api-url https://mainnet-api.tig.foundation --collector primary --pool-player-id REPLACE_POOL_WALLET --spool /var/lib/openpool/spool/blocks --launch-height REPLACE_TIG_START_HEIGHT --poll-seconds 3
+Restart=on-failure
+RestartSec=10
+Slice=openpool.slice
+Nice=10
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectControlGroups=true
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+ReadWritePaths=/var/lib/openpool/spool
+TasksMax=48
+TimeoutStopSec=30
+
+[Install]
+WantedBy=multi-user.target

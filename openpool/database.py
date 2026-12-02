@@ -62,9 +62,10 @@ class Database:
 
 def lock(cursor, key):
     """Transaction-scoped deterministic advisory lock, independent of processes."""
-    # The old name stays on purpose: a different prefix gives every lock a
-    # different number, and old and new programs running side by side during
-    # an upgrade must still see each other's locks.
-    digest = hashlib.sha256(("innopool-v2:" + key).encode()).digest()
+    # Every program must use the same prefix: a different one gives every lock
+    # a different number, so programs from two releases running side by side
+    # would no longer see each other's locks. Change it only in a release that
+    # makes a fresh start.
+    digest = hashlib.sha256(("openpool:" + key).encode()).digest()
     cursor.execute("SELECT pg_advisory_xact_lock(%s)",
                    (int.from_bytes(digest[:8], "big", signed=True),))
