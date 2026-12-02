@@ -23,7 +23,7 @@ if [ "${1:-}" = setup ]; then
         --security-opt no-new-privileges:true \
         -v "$SETTINGS:/run/pool/deploy.env:ro" -v "$CONFIG:/etc/innopool-v2-mainnet" \
         "tigcomm-pool:$POOL_COMMIT" \
-        python tools/setup_v2.py --settings /run/pool/deploy.env --folder /etc/innopool-v2-mainnet "$@"
+        python tools/setup.py --settings /run/pool/deploy.env --folder /etc/innopool-v2-mainnet "$@"
 fi
 
 if [ -n "${EXTRA_COMPOSE_FILE:-}" ]; then

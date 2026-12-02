@@ -26,14 +26,14 @@ RUN groupadd --system --gid 10001 tigcomm \
 
 # Add-ons first, in their own layer: rebuilding after a code change reuses
 # this layer unless the requirements themselves changed.
-COPY pool_manager/requirements-v2.txt /tmp/requirements-v2.txt
-RUN pip install -r /tmp/requirements-v2.txt && rm /tmp/requirements-v2.txt
+COPY requirements.txt /tmp/requirements.txt
+RUN pip install -r /tmp/requirements.txt && rm /tmp/requirements.txt
 
 # The release, at the same path as a systemd installation's release folder.
 ARG POOL_COMMIT
 RUN test -n "$POOL_COMMIT" || { echo "build with --build-arg POOL_COMMIT=<full commit>" >&2; exit 1; }
 WORKDIR /opt/innopool-v2-mainnet/releases/${POOL_COMMIT}
-COPY pool_manager pool_manager
+COPY openpool openpool
 COPY tools tools
 COPY deploy deploy
 RUN echo "$POOL_COMMIT" > BUILD_COMMIT && chmod -R u=rwX,go=rX .

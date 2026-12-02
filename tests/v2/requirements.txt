@@ -1,3 +1,0 @@
--r ../../pool_manager/requirements-v2.txt
-httpx==0.28.1
-playwright==1.58.0

@@ -43,9 +43,9 @@ services:
     <<: *pool
     env_file: ${POOL_CONFIG_DIR:?POOL_CONFIG_DIR is not set}/owner.env
     environment:
-      POOL_V2_FIRST_START: ${FIRST_START:-}
+      OPENPOOL_FIRST_START: ${FIRST_START:-}
     restart: "no"
-    command: [python, tools/migrate_v2.py]
+    command: [python, tools/migrate.py]
 
   # Testnet only, run by hand once: records TIG testnet's free 10 TIG fee
   # credit. The profile keeps it out of `docker compose up`; the operator runs
@@ -58,7 +58,7 @@ services:
     restart: "no"
     volumes:
       - spool-starter-credit:/var/lib/innopool-v2-mainnet/spool/starter-credit
-    command: [python, tools/initialize_testnet_credit_v2.py,
+    command: [python, tools/initialize_testnet_credit.py,
               --api-url, "${TIG_API_URL}",
               --player-id, "${POOL_WALLET}",
               --actor, "${OPERATOR}",
@@ -73,7 +73,7 @@ services:
     restart: "no"
     volumes:
       - web:/opt/innopool-v2-mainnet/web
-    command: [python, tools/install_web_assets_v2.py, --into, /opt/innopool-v2-mainnet/web]
+    command: [python, tools/install_web_assets.py, --into, /opt/innopool-v2-mainnet/web]
 
   # The API: website, members' workers and the operator page.
   api:
@@ -85,7 +85,7 @@ services:
       - ${POOL_CONFIG_DIR}/install_worker_v2.py:/etc/innopool-v2-mainnet/install_worker_v2.py:ro
     # The API believes the forwarded headers (that the visitor came in over
     # HTTPS) only from nginx's address on the web network.
-    command: [python, -m, uvicorn, "pool_manager.pool_v2.service:application", --factory,
+    command: [python, -m, uvicorn, "openpool.service:application", --factory,
               --host, 0.0.0.0, --port, "18080", --workers, "1",
               --proxy-headers, --forwarded-allow-ips, 172.30.250.3, --no-access-log]
     # Visitors reach the API through nginx. This port is for checks on the
@@ -113,7 +113,7 @@ services:
     <<: *collector
     volumes:
       - spool-blocks:/var/lib/innopool-v2-mainnet/spool/blocks
-    command: [python, tools/observe_tig_v2.py,
+    command: [python, tools/observe_tig.py,
               --api-url, "${TIG_API_URL:?TIG_API_URL is not set}",
               --collector, mainnet-primary,
               --pool-player-id, "${POOL_WALLET:?POOL_WALLET is not set}",
@@ -126,7 +126,7 @@ services:
     <<: *collector
     volumes:
       - spool-reports:/var/lib/innopool-v2-mainnet/spool/reports
-    command: [python, tools/observe_reports_v2.py,
+    command: [python, tools/observe_reports.py,
               --api-url, "${TIG_API_URL}",
               --collector, mainnet-primary-reports,
               --spool, /var/lib/innopool-v2-mainnet/spool/reports,
@@ -140,7 +140,7 @@ services:
     <<: *collector
     volumes:
       - spool-funding:/var/lib/innopool-v2-mainnet/spool/funding
-    command: [python, tools/observe_funding_v2.py,
+    command: [python, tools/observe_funding.py,
               --api-url, "${TIG_API_URL}",
               --player-id, "${POOL_WALLET}",
               --spool, /var/lib/innopool-v2-mainnet/spool/funding,
@@ -154,7 +154,7 @@ services:
     <<: *collector
     volumes:
       - spool-custody:/var/lib/innopool-v2-mainnet/spool/custody
-    command: [python, tools/observe_custody_v2.py,
+    command: [python, tools/observe_custody.py,
               --chain-id, "${CHAIN_ID:?CHAIN_ID is not set}",
               --token, "${TIG_TOKEN:?TIG_TOKEN is not set}",
               --custody, "${POOL_WALLET}",
@@ -184,7 +184,7 @@ services:
     volumes:
       - ${POOL_CONFIG_DIR}/coordinator.json:/etc/innopool-v2-mainnet/coordinator.json:ro
       - ${POOL_CONFIG_DIR}/release-manifest.json:/etc/innopool-v2-mainnet/release-manifest.json:ro
-    command: [python, tools/run_tig_v2.py, --config, /etc/innopool-v2-mainnet/coordinator.json]
+    command: [python, tools/run_tig.py, --config, /etc/innopool-v2-mainnet/coordinator.json]
 
   # The web server: takes visitors' connections from Cloudflare on ports 80
   # and 443 and passes them to the API. Its settings are written beforehand:
