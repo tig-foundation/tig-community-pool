@@ -3,9 +3,7 @@
 This guide sets up a complete Community Pool on a brand-new server, connected
 to **TIG testnet** instead of the real TIG network, with every part of the
 pool running in **Docker containers** started together by **Docker Compose**.
-It covers the same ground as the
-[systemd-based testnet guide](TESTNET_DEPLOYMENT_GUIDE.md), in the same order,
-and explains each step as it goes. No previous knowledge is assumed.
+It explains each step as it goes. No previous knowledge is assumed.
 
 The guide has two stages:
 
@@ -195,7 +193,7 @@ that uses it.
 | Access | An SSH login that can become root with `sudo -i` | Every command in this guide runs as root |
 
 Use a server that doesn't already run nginx or anything else on ports 80 and
-443, such as a pool set up with the systemd guide: the pool's nginx container
+443, such as a pool installed without Docker: the pool's nginx container
 needs both.
 
 ## Names in this guide that say "mainnet"
@@ -235,8 +233,9 @@ stack are already called `tigcomm-pool`, the pool's newer name.)
 | **Extra copies of the evidence** | Whether the backup server also keeps a full copy of everything the pool has read from TIG, and whether it reads from TIG by itself too |
 | **Money settings** | The spending limit, the operator's income wallet and reserve, CPU and/or GPU, and the TIG runtime version |
 
-**Not in the Docker setup yet.** The systemd setup caps how much processor
-and memory all the pool's programs together may use (1.5 cores and 2 GB).
+**Not in the Docker setup yet.** Installed without Docker, the pool's
+programs share a cap on how much processor and memory they may use together
+(1.5 cores and 2 GB).
 The stack doesn't have that cap yet; only the practice database is limited.
 
 Some jobs aren't built into the pool yet and are done by hand, on testnet as
