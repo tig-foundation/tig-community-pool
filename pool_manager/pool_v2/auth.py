@@ -10,6 +10,7 @@ from eth_account import Account
 from eth_account.messages import encode_defunct
 from eth_utils import to_checksum_address
 
+from .frontend import DEFAULT_POOL_NAME, pool_name
 from .members import address, register_verified, member_lock
 
 
@@ -22,7 +23,10 @@ def token_digest(token):
 
 
 class Auth:
-    def __init__(self, database, *, origin, chain_id):
+    def __init__(self, database, *, origin, chain_id, name=DEFAULT_POOL_NAME):
+        # The name only reads well in new messages: each challenge stores the
+        # exact message it issued and is verified against that stored text.
+        self.name = pool_name(name)
         parsed = urlsplit(origin)
         if (parsed.scheme != "https" or not parsed.netloc or parsed.username or parsed.password
                 or parsed.path not in ("", "/") or parsed.query or parsed.fragment):
@@ -42,7 +46,7 @@ class Auth:
             # ERC-4361/EIP-191 message, constructed by the server, not the client.
             message = (f"{self.domain} wants you to sign in with your Ethereum account:\n"
                        f"{to_checksum_address(wallet)}\n\n"
-                       "Sign in to Community Pool to manage your member funds and execution tokens.\n\n"
+                       f"Sign in to {self.name} to manage your member funds and execution tokens.\n\n"
                        f"URI: {self.origin}\nVersion: 1\nChain ID: {self.chain_id}\nNonce: {nonce}\n"
                        f"Issued At: {now.isoformat()}\nExpiration Time: {expiry.isoformat()}\nRequest ID: {identity}")
             cursor.execute("INSERT INTO auth_challenges(id,wallet,message,expires_at) VALUES (%s,%s,%s,%s)",
@@ -106,7 +110,7 @@ class Auth:
             cursor.execute('SELECT clock_timestamp() AS now');now=cursor.fetchone()['now']
             expiry=now+timedelta(minutes=5)
             message=(f'{self.domain} requests withdrawal wallet verification:\n{to_checksum_address(wallet)}\n\n'
-                f'Set this wallet for future withdrawals by Community Pool member {member_id}. Pending requests keep their existing destination.\n\n'
+                f'Set this wallet for future withdrawals by {self.name} member {member_id}. Pending requests keep their existing destination.\n\n'
                 f'URI: {self.origin}\nVersion: 1\nChain ID: {self.chain_id}\nNonce: {secrets.token_hex(24)}\n'
                 f'Issued At: {now.isoformat()}\nExpiration Time: {expiry.isoformat()}\nRequest ID: {identity}')
             cursor.execute('''INSERT INTO withdrawal_wallet_challenges(id,member_id,old_wallet,new_wallet,message,expires_at)

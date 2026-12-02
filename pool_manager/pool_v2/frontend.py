@@ -10,6 +10,18 @@ from fastapi import HTTPException
 from fastapi.responses import HTMLResponse, Response
 
 
+DEFAULT_POOL_NAME = 'Community Pool'
+
+
+def pool_name(value):
+    # The name visitors see. It enters HTML (escaped anyway) and the wallet
+    # messages members sign, so keep it to one plain line.
+    if (not isinstance(value, str) or not 1 <= len(value) <= 40 or value != value.strip()
+            or not re.fullmatch(r"[^\W_]([\w .,'()-]*[\w.)])?", value) or '_' in value or '  ' in value):
+        raise ValueError("the pool name must be 1 to 40 letters, digits, spaces or . , ' ( ) -")
+    return value
+
+
 def https_origin(value):
     # Origins enter HTML, CORS and CSP headers. Accept only an authority, never
     # userinfo, paths, header delimiters or a policy supplied through a Host header.
@@ -23,11 +35,12 @@ def https_origin(value):
 
 
 class Frontend:
-    def __init__(self, api_origin, directory=None):
+    def __init__(self, api_origin, directory=None, name=DEFAULT_POOL_NAME):
         directory = directory or Path(__file__).with_name('web')
         self.assets = {}
         template = (directory / 'index.html').read_text()
         template = template.replace('__POOL_V2_API_ORIGIN__', escape(api_origin, quote=True))
+        template = template.replace('__POOL_NAME__', escape(pool_name(name), quote=True))
         for name, media_type in (('app.js', 'text/javascript'), ('style.css', 'text/css')):
             content = (directory / name).read_bytes()
             digest = hashlib.sha256(content).hexdigest()

@@ -165,6 +165,20 @@ class SetupToolTests(unittest.TestCase):
         with self.assertRaisesRegex(self.tool.Problem, 'runtime-dsn must hold a database login'):
             self.run_setup()
 
+    def test_the_pool_name_comes_from_the_settings_with_community_pool_by_default(self):
+        self.run_setup()
+        self.assertEqual(self.read_json('service.json')['pool_name'], 'Community Pool')
+        self.settings.write_text(self.settings.read_text() + 'POOL_NAME="Harbour Pool"\n')
+        self.run_setup()
+        self.assertEqual(self.read_json('service.json')['pool_name'], 'Harbour Pool')
+        service = self.read_json('service.json')
+        service['pool_name'] = 'Something Else'
+        (self.folder / 'service.json').write_text(json.dumps(service))
+        self.assertIn('service.json has a different pool name from POOL_NAME: run setup', self.tool.check(self.settings, self.folder)[0])
+        self.settings.write_text(self.settings.read_text() + 'POOL_NAME="<b>Pool</b>"\n')
+        with self.assertRaisesRegex(self.tool.Problem, 'POOL_NAME: the pool name must be'):
+            self.run_setup()
+
     def test_refuses_a_worker_tag_that_is_not_published(self):
         with self.assertRaisesRegex(self.tool.Problem, 'is not published'):
             self.run_setup(published=False)

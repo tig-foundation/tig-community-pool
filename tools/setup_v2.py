@@ -37,6 +37,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from pool_manager.pool_v2 import releases
 from pool_manager.pool_v2.chain import Network
+from pool_manager.pool_v2.frontend import DEFAULT_POOL_NAME, pool_name
 
 RELEASE = Path(__file__).resolve().parents[1]
 TEMPLATES = RELEASE / 'deploy' / 'v2-mainnet'
@@ -118,6 +119,10 @@ def check_settings(settings):
     for key in ('OPERATOR', 'OPENING_REASON'):
         if any(character in settings[key] for character in '#&$"\\'):
             raise Problem(f'{key} must not contain # & $ " or \\')
+    try:
+        pool_name(settings.setdefault('POOL_NAME', DEFAULT_POOL_NAME))
+    except ValueError as error:
+        raise Problem(f'POOL_NAME: {error}') from None
 
 
 def merged(template, current, owned):
@@ -222,7 +227,7 @@ def setup(settings_file, folder, get=fetch):
     template = json.loads((TEMPLATES / 'service.json.example').read_text())
     json_file('service.json', {
         'origin': 'https://' + settings['POOL_HOST'], 'api_origin': 'https://' + settings['API_HOST'],
-        'chain_id': net['chain_id'], 'pool_player_id': settings['POOL_WALLET'], 'tig_api_url': net['tig_api_url'],
+        'pool_name': settings['POOL_NAME'], 'chain_id': net['chain_id'], 'pool_player_id': settings['POOL_WALLET'], 'tig_api_url': net['tig_api_url'],
         'custody_network': {'chain_id': net['chain_id'], 'token': net['token'], 'custody': settings['POOL_WALLET']},
         'custody_rpc_url': net['api_rpc_url'], 'custody_trace_rpc_url': net['api_trace_rpc_url'],
         'build_commit': settings['POOL_COMMIT'],
@@ -310,6 +315,8 @@ def check(settings_file, folder):
                 problems.append('service.json names a different release: run setup')
             if (value.get('chain_id'), value.get('tig_api_url')) != (net['chain_id'], net['tig_api_url']):
                 problems.append(f'service.json is not set for {settings["NETWORK"]}: run setup')
+            if value.get('pool_name', DEFAULT_POOL_NAME) != settings['POOL_NAME']:
+                problems.append('service.json has a different pool name from POOL_NAME: run setup')
             for flag in ('funds_enabled', 'work_enabled', 'settlement_enabled', 'require_pilot_limits'):
                 if type(value.get(flag, False)) is not bool:
                     problems.append(f'service.json: {flag} must be true or false')

@@ -121,6 +121,20 @@ class WebsiteAssetTests(unittest.TestCase):
         self.assertNotIn('InnoPool v2', page)
         self.assertEqual(client.get('/openapi.json').json()['info']['title'], 'Community Pool')
 
+    def test_the_pool_name_is_the_operators_choice(self):
+        client = TestClient(create_app(Settings('dbname=unused_test', 'https://pool.example',
+            8453, '0'*64, api_origin='https://pool-api.example', pool_name="O'Brien Pool (test)")))
+        page = client.get('/').text
+        self.assertIn('<title>O&#x27;Brien Pool (test) · Member accounts</title>', page)
+        self.assertIn('<span class="wordmark">O&#x27;Brien Pool (test)</span>', page)
+        self.assertIn('content="O&#x27;Brien Pool (test) is a member-run pool', page)
+        self.assertNotIn('Community Pool', page)
+        self.assertNotIn('__POOL_NAME__', page)
+        self.assertEqual(client.get('/openapi.json').json()['info']['title'], "O'Brien Pool (test)")
+        for name in ('', ' Pool', 'Pool ', 'Two  spaces', 'x' * 41, '<b>Pool</b>', 'Pool\nSign', 'Pool "x"', '_Pool', 'Pool$'):
+            with self.subTest(name=name), self.assertRaises(ValueError):
+                create_app(Settings('dbname=unused_test', 'https://pool.example', 8453, '0'*64, pool_name=name))
+
     def test_a_changed_asset_gets_a_new_url_and_does_not_change_loaded_release_bytes(self):
         with tempfile.TemporaryDirectory() as temporary:
             directory = Path(temporary)

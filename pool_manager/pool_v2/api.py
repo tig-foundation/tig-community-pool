@@ -22,7 +22,7 @@ from . import artifacts, native_funding, sponsored_withdrawals
 from . import controls,custody,dashboard,deposits,settlement,chain_observer,funding,topups,releases,runtime_images,spending
 from .protocol import ProtocolDataError
 from .money import Conflict, FundsError, InsufficientFunds
-from .frontend import Frontend, https_origin
+from .frontend import DEFAULT_POOL_NAME, Frontend, https_origin, pool_name
 
 
 API_VERSION = "2.0"
@@ -53,6 +53,8 @@ class Settings:
     operator_tig_reserve_units: str | None = None
     # Resources the operator has validated on this pool; GPU stays hidden until then.
     offered_resources: tuple = ('CPU',)
+    # The name visitors see on the website and in the wallet messages they sign.
+    pool_name: str = DEFAULT_POOL_NAME
 
 
 class Input(BaseModel):
@@ -211,14 +213,15 @@ def create_app(settings):
     offered = tuple(settings.offered_resources)
     if not offered or len(set(offered)) != len(offered) or any(item not in ('CPU', 'GPU') for item in offered):
         raise ValueError('offered resources must name CPU and/or GPU once each')
-    auth = Auth(database, origin=website_origin, chain_id=settings.chain_id)
-    app = FastAPI(title="Community Pool", version=API_VERSION)
+    name = pool_name(settings.pool_name)
+    auth = Auth(database, origin=website_origin, chain_id=settings.chain_id, name=name)
+    app = FastAPI(title=name, version=API_VERSION)
     app.state.database, app.state.auth = database, auth
     app.state.payment_chain = payment_chain
     if settings.custody_trace_rpc_url and payment_chain is None:
         raise ValueError('native trace RPC requires verified custody configuration')
     app.state.custody_trace_rpc = Rpc(settings.custody_trace_rpc_url) if settings.custody_trace_rpc_url else None
-    frontend = Frontend(api_origin)
+    frontend = Frontend(api_origin, name=name)
     app.add_middleware(CORSMiddleware, allow_origins=[website_origin],
         allow_methods=['GET', 'POST'], allow_headers=['Authorization', 'Content-Type', 'X-InnoPool-Version'],
         allow_credentials=False, max_age=600)

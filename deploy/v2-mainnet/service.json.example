@@ -1,6 +1,7 @@
 {
   "origin": "https://REPLACE_POOL_HOSTNAME",
   "api_origin": "https://REPLACE_POOL_API_HOSTNAME",
+  "pool_name": "Community Pool",
   "chain_id": 8453,
   "pool_player_id": "REPLACE_POOL_WALLET",
   "tig_api_url": "https://mainnet-api.tig.foundation",

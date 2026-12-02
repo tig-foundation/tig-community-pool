@@ -323,7 +323,7 @@ echo '0xPASTE_YOUR_POOL_WALLET_ADDRESS_HERE' | tr A-F a-f
 ```
 
 Add these lines to `/root/innopool-deploy.env` (a new file), with your
-values in the first seven:
+values in the first eight:
 
 ```text
 POOL_TAG=PASTE_THE_POOL_RELEASE_TAG
@@ -333,6 +333,7 @@ API_HOST=testpool-api.example.org
 POOL_WALLET=0x...
 OPERATOR="Jane Operator"
 OPENING_REASON="Operator funds held by the new pool wallet at launch"
+POOL_NAME="Community Pool"
 NETWORK=testnet
 RUNTIME_VERSION=0.0.8
 POOL_CONFIG_DIR=/etc/innopool-v2-mainnet
@@ -346,6 +347,7 @@ EXTRA_COMPOSE_FILE=/opt/innopool-v2-mainnet/testnet-db/compose.testnet-db.yml
 | `POOL_WALLET` | The pool wallet, in lower case (item 3) |
 | `OPERATOR` | Your operator name (item 4) |
 | `OPENING_REASON` | The note for the opening balance (item 5) |
+| `POOL_NAME` | The pool's name as visitors see it: on the website, and in the messages members sign with their wallet. Keep `Community Pool`, or choose your own: up to 40 letters, digits, spaces and `. , ' ( ) -`. You can change it later: edit this line, run setup (Step 7) and restart the API |
 | `NETWORK` | `testnet` or `mainnet`. Setup fills in that network's addresses, chain ID and token everywhere they're needed |
 | `RUNTIME_VERSION` | The TIG runtime version, explained below |
 | `POOL_CONFIG_DIR` | The settings folder (Step 3) |
@@ -404,7 +406,7 @@ balance on TIG's dashboard (the **Top-Up TIG** / **Burn Tokens** buttons).
 cat /root/innopool-deploy.env
 ```
 
-It should show your eleven lines. The wallet should be `0x` followed by 40
+It should show your twelve lines. The wallet should be `0x` followed by 40
 characters, all lower case.
 
 ## Step 2: install Docker and the other system software

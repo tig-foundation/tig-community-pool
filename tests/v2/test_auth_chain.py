@@ -60,6 +60,14 @@ class AuthTests(DatabaseCase):
         with self.db.transaction() as cursor:
             self.assertEqual(str(self.auth.authenticate(cursor, session["token"], wallet=True)), session["member_id"])
 
+    def test_a_renamed_pool_still_accepts_a_challenge_issued_under_the_old_name(self):
+        challenge = self.auth.challenge(self.signer.address)
+        self.assertIn("Sign in to Community Pool to manage", challenge["message"])
+        renamed = Auth(self.db, origin="https://pool.example", chain_id=8453, name="Harbour Pool")
+        signature = Account.sign_message(encode_defunct(text=challenge["message"]), self.signer.key).signature.hex()
+        self.assertTrue(renamed.verify(challenge["id"], signature)["token"])
+        self.assertIn("Sign in to Harbour Pool to manage", renamed.challenge(self.signer.address)["message"])
+
     def test_wrong_signer_and_expired_challenge_fail(self):
         challenge = self.auth.challenge(self.signer.address)
         signature = Account.sign_message(encode_defunct(text=challenge["message"]), Account.create().key).signature.hex()
