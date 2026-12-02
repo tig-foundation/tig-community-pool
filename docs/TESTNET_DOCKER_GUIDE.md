@@ -1,0 +1,2275 @@
+# Setting up a practice pool on TIG testnet with Docker, step by step
+
+This guide sets up a complete Community Pool on a brand-new server, connected
+to **TIG testnet** instead of the real TIG network, with every part of the
+pool running in **Docker containers** started together by **Docker Compose**.
+It covers the same ground as the
+[systemd-based testnet guide](TESTNET_DEPLOYMENT_GUIDE.md), in the same order,
+and explains each step as it goes. No previous knowledge is assumed.
+
+The guide has two stages:
+
+1. **Prepare** (Steps 1–9). Install Docker, build the pool's images, write
+   your settings, and let the pool's setup command write every other
+   settings file. Nothing runs yet.
+2. **Start** (Steps 10–19). Start the whole pool with one command, check
+   each part, make the one-time records that need a running pool, then switch
+   the pool on for members.
+
+> [!IMPORTANT]
+> **This guide needs a pool release that includes the Docker setup** (the
+> files `Dockerfile`, `deploy/compose/compose.yml` and
+> `deploy/compose/pool-compose`, and the tools `migrate_v2.py`,
+> `install_web_assets_v2.py` and `setup_v2.py`). Release
+> `mainnet-community-pool-20261120` doesn't include them. Step 1 shows where
+> the release's tag goes; Step 4 stops with a clear error if the tag is too
+> old.
+
+## Contents
+
+| Section | What it covers |
+|---|---|
+| [What "testnet" means, and why start there](#what-testnet-means-and-why-start-there) | TIG testnet and Base Sepolia, and why practise there first |
+| [What changes compared with mainnet](#what-changes-compared-with-mainnet) | The network values that differ from mainnet |
+| [How the pool runs in Docker](#how-the-pool-runs-in-docker) | The containers, the folders, and how they fit together |
+| [What you will need](#what-you-will-need) | The server, domain, wallet and test ETH |
+| [Names in this guide that say "mainnet"](#names-in-this-guide-that-say-mainnet) | Why folder names still say "mainnet" |
+| [What this guide doesn't cover for a production pool](#what-this-guide-doesnt-cover-for-a-production-pool) | Parts a production pool needs that this guide leaves out |
+| **[Stage 1: prepare](#stage-1-prepare)** | **Nothing runs until Stage 2** |
+| [Step 1](#step-1-decide-the-pools-settings) | Choose the release, network, web addresses, wallet and operator name, write them into the settings file, and get the TIG API key |
+| [Step 2](#step-2-install-docker-and-the-other-system-software) | Install Docker, Docker Compose, Git and a few tools |
+| [Step 3](#step-3-the-settings-folders) | Create the folders for the settings and the code |
+| [Step 4](#step-4-download-the-pools-code-and-build-its-image) | Download the pool's code, build the pool's image, and install the stack's command |
+| [Step 5](#step-5-the-databases-passwords) | Make the database's passwords and login files (testnet only) |
+| [Step 6](#step-6-the-practice-databases-image) | Write and build the practice database's image (testnet only) |
+| [Step 7](#step-7-the-pools-settings-files) | Save the TIG API key, then let setup write every other settings file |
+| [Step 8](#step-8-cloudflare-and-the-certificate) | Set up Cloudflare and save the certificate |
+| [Step 9](#step-9-the-pools-volumes-and-a-last-check) | Create the pool's volumes, and check Stage 1 |
+| **[Stage 2: start](#stage-2-start)** | |
+| [Step 10](#step-10-start-the-pool) | Work out the start heights and start everything |
+| [Step 11](#step-11-check-the-database) | Check the database's logins, tables and permissions (testnet only) |
+| [Step 12](#step-12-check-the-api) | Check the pool's API |
+| [Step 13](#step-13-check-the-public-addresses) | Check the pool on its public addresses |
+| [Step 14](#step-14-pause-new-work-and-set-a-spending-limit) | Pause new work and set the spending limit |
+| [Step 15](#step-15-check-the-collectors-and-the-coordinator) | Check the collectors and the coordinator, and the operator page |
+| [Step 16](#step-16-record-the-free-fee-credit) | Record testnet's free 10 TIG fee credit |
+| [Step 17](#step-17-give-the-pool-wallet-test-eth-for-gas) | Send the pool wallet test ETH for gas and record it |
+| [Step 18](#step-18-open-the-pool-to-members-money) | Switch on member deposits and withdrawals |
+| [Step 19](#step-19-switch-on-submissions-and-new-work) | Switch on submissions and new work |
+| [Looking after the stack](#looking-after-the-stack) | Everyday commands: status, logs, restarts, settings |
+| [Step 20](#step-20-upgrade-to-a-new-release) | Install a new pool and worker release, with a way back |
+
+**Shaded command blocks.** Command blocks with a light red background and a
+"Testnet only" label are only for this guide's practice setup: the practice
+database (Steps 5, 6 and 11) and testnet's free fee credit (Step 16). A
+production pool doesn't run them. Every other block is also part of a
+production setup, sometimes with mainnet values instead of testnet ones.
+(GitHub can't shade code blocks. There, look for the red "Testnet only" boxes
+at the top of Steps 5, 6 and 11; Step 16's credit exists only on testnet.)
+
+## What "testnet" means, and why start there
+
+TIG runs two separate copies of its network:
+
+- **Mainnet** is the real one. TIG tokens there are worth real money, and a
+  mistake can lose real money.
+- **Testnet** is a practice copy. It works the same way, but its TIG tokens
+  are "test TIG" with no value. Anyone can make mistakes there for free.
+
+TIG's tokens live on a blockchain called **Base**. A blockchain is a shared,
+public record book of who owns which tokens, kept by many computers at once.
+Base also has a practice copy, called **Base Sepolia**. TIG mainnet uses Base;
+TIG testnet uses Base Sepolia. On Base Sepolia, both the test TIG and the
+**ETH** (the coin that pays the small fee for every transfer on Base, called
+"gas") are free practice versions.
+
+So a testnet pool lets you run through the whole setup, and later the whole
+money cycle, without risking anything.
+
+## What changes compared with mainnet
+
+Almost everything is the same software and the same steps. Only the
+addresses of the networks change. These values were checked against the live
+networks on 13 November 2026:
+
+| What | Mainnet | Testnet |
+|---|---|---|
+| TIG network address (its "API": the web address the pool asks for TIG's data) | `https://mainnet-api.tig.foundation` | `https://testnet-api.tig.foundation` |
+| Blockchain the tokens live on | Base | Base Sepolia |
+| Chain ID (a number that identifies each blockchain, so a transfer meant for one can't be replayed on another) | `8453` | `84532` |
+| TIG token contract (the program on the blockchain that keeps the TIG balances) | `0x0c03ce270b4826ec62e7dd007f0b716068639f7b` | `0x3366feee9bbe5b830df9e1fa743828732b13959a` |
+| Blockchain access point (an "RPC" endpoint: a public server the pool asks to read the blockchain) | `https://base-rpc.publicnode.com` | `https://sepolia.base.org` for the custody collector, `https://base-sepolia-rpc.publicnode.com` for the API |
+| Free fee credit for a new pool account | none | 10 test TIG, recorded once with `tools/initialize_testnet_credit_v2.py` |
+
+The test TIG token reports 18 decimal places, the same as real TIG.
+
+> **TIG testnet sometimes stops producing blocks.** A "block" is the
+> network's regular update, normally one a minute. From 26 October to
+> 18 November 2026, TIG testnet's newest block stayed at height 1389619. On
+> 20 November it was running normally again (block 1392450). Base Sepolia
+> was running normally throughout.
+>
+> Stage 1 of this guide doesn't depend on TIG testnet. But the pool refuses
+> to do any work while TIG's newest block is more than a few minutes old, so
+> while testnet is stalled the pool will install but will not run benchmarks.
+> [Step 16](#step-16-record-the-free-fee-credit) shows how to check.
+
+## How the pool runs in Docker
+
+A **container** is a program packed together with everything it needs
+(Python, the pool's add-ons, the pool's code) and run in its own sealed-off
+space on the server. The package it is started from is an **image**. This
+guide builds two images itself: one for the pool, from the release's code,
+and one for the practice database. nginx comes as a ready-made image.
+
+**Docker Compose** starts and stops a group of containers together, as a
+**stack**, from one file that describes them all. The release brings that
+file, `deploy/compose/compose.yml`; a second, testnet-only file adds the
+practice database to it. Each part of the pool is one **service** in the
+stack:
+
+| Service | What it does | Runs |
+|---|---|---|
+| `db` | The practice database (**testnet only**) | All the time |
+| `init` | Creates and updates the database's tables, and opens the pool's accounts | Once per start, then stops |
+| `db-grants` | Sets what each database login may do (**testnet only**) | Once per start, then stops |
+| `web-assets` | Copies the website's style and script files to where nginx serves them | Once per start, then stops |
+| `api` | The **API**, the pool's main program: the website, members' workers and the operator page | All the time |
+| `nginx` | The web server that takes visitors' connections from Cloudflare and passes them to the API | All the time |
+| `blocks`, `reports`, `funding`, `custody` | The four **collectors**, which read from TIG and Base Sepolia (Step 15 says what each reads) | All the time |
+| `coordinator` | Creates benchmarks, hands them to members and submits them to TIG | All the time |
+
+One command starts them all in the right order: the database first, then the
+tables and permissions, then the API and the collectors, and nginx once the
+API answers. Every container that runs all the time is restarted by Docker
+if it stops, and again when the server restarts.
+
+The containers keep nothing important inside themselves. What you write
+yourself lives in folders on the server; each container is given
+(**mounted**) only the files it needs, read-only:
+
+| Folder | Holds |
+|---|---|
+| `/root/innopool-deploy.env` | Your settings (Step 1). Docker Compose reads it too |
+| `/etc/innopool-v2-mainnet/` | The settings files, passwords, certificate and nginx's settings. The pool's setup command writes most of them (Step 7) |
+| `/opt/innopool-v2-mainnet/` | The pool's code and the files the images are built from |
+
+What the pool writes itself lives in **volumes**: storage areas Docker looks
+after, kept in `/var/lib/docker/volumes/`. You create them once, in Step 9.
+After that, Docker Compose only uses them: it never deletes them, and it
+refuses to start the pool if one is missing, rather than quietly starting on
+a new, empty one. They stay when containers are replaced:
+
+| Volume | Holds |
+|---|---|
+| `tigcomm-pool_db-data` | The practice database's files (**testnet only**) |
+| `tigcomm-pool_spool-blocks`, `…_spool-reports`, `…_spool-funding`, `…_spool-custody` | Each collector's **spool**: a raw copy of everything it reads from TIG and Base Sepolia, saved before it goes into the database |
+| `tigcomm-pool_spool-starter-credit` | The evidence for testnet's free fee credit (Step 16) |
+| `tigcomm-pool_web` | The website's style and script files, every release's |
+
+The pool's image has its own account, `tigcomm`, which every pool program
+runs as, so the server needs no account for the pool. The programs can't
+change anything inside their containers, and each collector may write only
+to its own spool volume. nginx can reach the API and nothing else.
+
+## What you will need
+
+You don't need all of these at the start. Each one is explained at the step
+that uses it.
+
+| Thing | What it is | Needed from |
+|---|---|---|
+| A server running **Ubuntu 24.04 or 26.04** that you can log in to as root (the administrator account) | The computer the pool runs on. See the requirements below | Step 2 |
+| A domain name managed in **Cloudflare** | The web address the pool will have, for example `testpool.example.org`. Cloudflare is a service that sits in front of the server and handles the secure (HTTPS) connection | Step 8 |
+| **MetaMask** in your browser | A wallet: a browser add-on that holds the private keys for blockchain accounts and signs transfers | Step 1 |
+| Free test ETH on Base Sepolia | Practice ETH to pay transfer fees on Base Sepolia, from a "faucet" (a website that hands out test coins) | Step 17 |
+
+### Server requirements
+
+| What | Minimum | Why |
+|---|---|---|
+| Operating system | Ubuntu 24.04 or 26.04 | Both are long-term support (LTS) versions, which get security updates for years. This guide was tested on 24.04 |
+| Processor | 2 cores, `x86_64` or `aarch64` | The database alone is allowed up to 2 cores |
+| Memory | 4 GiB | The database is allowed up to 2 GiB, and the pool's other programs need room too |
+| Free disk space | 50 GB | The pool keeps a record of every TIG block it sees, and that record grows over time. The images take about 1 GB |
+| Access | An SSH login that can become root with `sudo -i` | Every command in this guide runs as root |
+
+Use a server that doesn't already run nginx or anything else on ports 80 and
+443, such as a pool set up with the systemd guide: the pool's nginx container
+needs both.
+
+## Names in this guide that say "mainnet"
+
+The pool's ready-made setup files were written for mainnet. They put files in
+folders such as `/etc/innopool-v2-mainnet`, and the database is called
+`innopool_v2_mainnet`. This guide **keeps those names** even though this is a
+testnet pool. They are only labels. What makes this a testnet pool is the
+network settings in the table above, not the names. (The images and the
+stack are already called `tigcomm-pool`, the pool's newer name.)
+
+## What this guide doesn't cover for a production pool
+
+> [!WARNING]
+> **This guide sets up a practice pool. Some parts of a real (production)
+> pool are deliberately left to each operator, and this guide either skips
+> them or uses a quick stand-in that is only good enough for testnet.**
+>
+> The pool's repository doesn't provide these. Each operator decides how to
+> do them, and a production pool needs every one of them done properly.
+
+**Parts the repository doesn't provide:**
+
+| What | In this guide | For production |
+|---|---|---|
+| **The database** | A container in the stack ([Steps 5, 6 and 11](#step-6-the-practice-databases-image)), testnet only | A database run to production standards, for example by a commercial PostgreSQL provider. See the caution box in Step 6 |
+| **Backups and a second server** | Not covered | A separate server in another location that keeps backups and can take over. A second folder on the same server doesn't count. See `BACKUP_OPERATIONS.md` |
+| **Server security** | Not covered | A firewall, locked-down SSH, and a safe, encrypted copy of the pool's passwords and keys kept somewhere other than the server |
+| **Cloudflare and its certificate** | Set up by hand ([Step 8](#step-8-cloudflare-and-the-certificate)) | The same, plus a reminder to replace the certificate before it expires, since nothing renews it automatically |
+
+**Choices the repository leaves open:**
+
+| What | For production |
+|---|---|
+| **Alerts** | Getting the pool's health sent to you by email, chat or a pager is up to you; until then, someone has to check it by hand |
+| **How long to keep records, and how much disk** | Measure how fast the pool's records grow, then choose how long to keep them and how big the disks must be |
+| **Extra copies of the evidence** | Whether the backup server also keeps a full copy of everything the pool has read from TIG, and whether it reads from TIG by itself too |
+| **Money settings** | The spending limit, the operator's income wallet and reserve, CPU and/or GPU, and the TIG runtime version |
+
+**Not in the Docker setup yet.** The systemd setup caps how much processor
+and memory all the pool's programs together may use (1.5 cores and 2 GB).
+The stack doesn't have that cap yet; only the practice database is limited.
+
+Some jobs aren't built into the pool yet and are done by hand, on testnet as
+well as on mainnet: claiming TIG rewards and recording them, parts of round
+settlement, ledger corrections, and taking over on the backup server. The
+full list is in [ROADMAP.md](ROADMAP.md).
+
+## Stage 1: prepare
+
+Steps 1–9 install the software, build the images and write every file the
+pool reads. None of the pool's programs runs during this stage, so a mistake
+here costs nothing: correct the file and carry on. Do the steps in order.
+
+## Step 1: decide the pool's settings
+
+Everything you choose yourself goes into one small settings file,
+`/root/innopool-deploy.env`, before anything is installed. Later steps read
+it, so you only type each value once, and the pool's setup command (Step 7)
+writes every other settings file from it. Two later steps also add lines to
+it themselves, for values they work out: the release's commit in Step 4, and
+the two start heights in Step 10. You don't edit those.
+
+**1. The release.** The pool and worker versions to install are picked by
+**release tag**: a fixed name the developers gave to a tested version, so
+that every pool running a tag runs exactly the same code. Use the pool tag of
+a release that includes the Docker setup (see the note at the top), and the
+worker tag released with it. The tags say "mainnet", but the same code runs
+on testnet.
+
+**2. Two web addresses.** The pool needs one address for its website, which
+members and you open in a browser, and one for its **API**, the address
+members' worker programs (and the website itself) talk to behind the scenes.
+Both must be under a domain you manage in Cloudflare. For example, if your
+domain is `example.org`:
+
+| Address | Example |
+|---|---|
+| Website | `testpool.example.org` |
+| API | `testpool-api.example.org` |
+
+You don't have to set anything up in Cloudflare yet; that comes in Step 8.
+Only pick the names now.
+
+**3. The pool wallet.** The pool needs its own blockchain account (a
+**wallet address**, a long code starting with `0x`). It is used for two
+things at once: it holds members' deposits (the **custody** wallet), and it
+is the pool's identity at TIG (the **benchmarker**) that submits all
+benchmarks. Create a brand-new one for this pool. Don't reuse an account that
+already has history.
+
+In MetaMask (Browser):
+
+1. Add the Base Sepolia network if MetaMask doesn't already list it
+   (**Networks → Add a network → Add a network manually**):
+
+   | Field | Value |
+   |---|---|
+   | Network name | Base Sepolia |
+   | Default RPC URL | `https://sepolia.base.org` |
+   | Chain ID | `84532` |
+   | Currency symbol | `ETH` |
+   | Block explorer URL | `https://sepolia.basescan.org` |
+
+2. Create a new account (**Accounts → Add account**) and name it, for example,
+   "Testnet pool". Copy its address.
+3. If MetaMask offers to upgrade it to a **"smart account"**, say no. The
+   pool only works with an ordinary account; it refuses to start its wallet
+   records if the account has been upgraded.
+4. Don't send anything to it yet. Funding the wallet is covered in Step 17.
+
+**4. Your operator name.** A name of your choosing that the pool writes into
+its records whenever you make an operator decision, for example
+`Jane Operator`.
+
+**5. A note for the wallet's opening balance.** The pool records it with the
+wallet's starting balance once the pool runs. The example below can stay as
+it is.
+
+Now write the settings file. The wallet address must be in **lower case**,
+and MetaMask shows a mix of capitals and small letters. This prints it in
+lower case; put your address in place of the example:
+
+```sh
+echo '0xPASTE_YOUR_POOL_WALLET_ADDRESS_HERE' | tr A-F a-f
+```
+
+Add these lines to `/root/innopool-deploy.env` (a new file), with your
+values in the first seven:
+
+```text
+POOL_TAG=PASTE_THE_POOL_RELEASE_TAG
+WORKER_TAG=PASTE_THE_WORKER_RELEASE_TAG
+POOL_HOST=testpool.example.org
+API_HOST=testpool-api.example.org
+POOL_WALLET=0x...
+OPERATOR="Jane Operator"
+OPENING_REASON="Operator funds held by the new pool wallet at launch"
+NETWORK=testnet
+RUNTIME_VERSION=0.0.8
+POOL_CONFIG_DIR=/etc/innopool-v2-mainnet
+EXTRA_COMPOSE_FILE=/opt/innopool-v2-mainnet/testnet-db/compose.testnet-db.yml
+```
+
+| Line | What it is |
+|---|---|
+| `POOL_TAG`, `WORKER_TAG` | The release (item 1) |
+| `POOL_HOST`, `API_HOST` | The two web addresses (item 2) |
+| `POOL_WALLET` | The pool wallet, in lower case (item 3) |
+| `OPERATOR` | Your operator name (item 4) |
+| `OPENING_REASON` | The note for the opening balance (item 5) |
+| `NETWORK` | `testnet` or `mainnet`. Setup fills in that network's addresses, chain ID and token everywhere they're needed |
+| `RUNTIME_VERSION` | The TIG runtime version, explained below |
+| `POOL_CONFIG_DIR` | The settings folder (Step 3) |
+| `EXTRA_COMPOSE_FILE` | **Testnet only**: the practice database's stack file (Step 6). A production pool leaves this line out |
+
+Don't use `#`, `&`, `$`, `"` or `\` inside `OPERATOR` or `OPENING_REASON`:
+setup refuses them, because these values are copied into other files where
+those characters would break things. Then make the file readable by root
+only:
+
+```sh
+chmod 0600 /root/innopool-deploy.env
+```
+
+**The runtime version** decides which version of each challenge's official
+program members run. For every active TIG challenge, the pool looks up that
+challenge's official program at this version, and only offers challenges
+where one exists. On 13 November 2026, TIG testnet listed 11 challenges.
+Eight have a `0.0.8` program: satisfiability, vehicle routing, knapsack,
+vector search, hypergraph, neural-net optimizer, job scheduling and energy
+arbitrage. The other three (zk optimization, CUR decomposition and influence
+maximization) only have version `0.0.5` published, so this pool won't offer
+them.
+
+Having a program isn't enough: a challenge must also be **active**, and TIG
+switches each one on at a set round. At testnet's current round (138, checked
+16 November 2026) only three are active, all of them CPU challenges: vehicle
+routing, knapsack and energy arbitrage. Those are what this pool offers for
+now. Job scheduling, vector search and hypergraph switch on at round 200;
+satisfiability and the neural-net optimizer are set far in the future.
+
+**6. The TIG API key.** This is the password the pool's coordinator uses to
+submit benchmarks to TIG in the pool wallet's name. TIG gives one to every
+wallet that connects to its dashboard. Nothing uses it until submissions are
+switched on in Step 19, but it's fetched in the browser like the wallet, so
+get it now.
+
+In the browser:
+
+1. In MetaMask, switch to the pool wallet account (item 3).
+2. Open the testnet dashboard at <https://test.tig.foundation>, read the terms,
+   and connect the wallet. If MetaMask asks you to sign a message, that's
+   fine. Don't approve any transaction.
+3. Copy the API key with the copy icon next to it and put it in your
+   password manager. Treat it like a password: anyone who has it can submit
+   benchmarks as your pool. It goes into its own file in Step 7, **not**
+   into `/root/innopool-deploy.env`.
+
+Connecting also gives the pool wallet testnet's free 10 TIG fee credit,
+which the pool records in Step 16. Until then, **don't top up** the fee
+balance on TIG's dashboard (the **Top-Up TIG** / **Burn Tokens** buttons).
+
+**Check:**
+
+```sh
+cat /root/innopool-deploy.env
+```
+
+It should show your eleven lines. The wallet should be `0x` followed by 40
+characters, all lower case.
+
+## Step 2: install Docker and the other system software
+
+Docker runs the containers, Docker Compose starts them as a stack, and
+Buildx builds the images. Git downloads the pool's code. The others are
+small tools later steps use.
+
+```sh
+apt-get update
+apt-get install -y docker.io docker-compose-v2 docker-buildx git curl openssl ca-certificates python3
+systemctl enable --now docker
+
+# check: four version lines, then "active"
+docker --version; docker compose version; docker buildx version; git --version; systemctl is-active docker
+```
+
+Docker Compose must be version 2.24 or newer; Ubuntu's own packages are.
+
+## Step 3: the settings folders
+
+The pool needs no user account of its own on the server: its image brings
+one, and Docker creates the storage for the pool's data itself (see
+[How the pool runs in Docker](#how-the-pool-runs-in-docker)). This step only
+creates the folders for what you write yourself:
+
+- `/etc/innopool-v2-mainnet` for the settings and passwords, which only root
+  can open. Docker gives each container just the files it needs. `tls/` will
+  hold the certificate, and `nginx/` nginx's settings;
+- `/opt/innopool-v2-mainnet` for the pool's code and the practice database's
+  image files.
+
+```sh
+install -d -m 0700 /etc/innopool-v2-mainnet /etc/innopool-v2-mainnet/tls
+install -d -m 0755 /etc/innopool-v2-mainnet/nginx
+install -d -m 0755 /opt/innopool-v2-mainnet /opt/innopool-v2-mainnet/src /opt/innopool-v2-mainnet/releases
+```
+
+**Check:**
+
+```sh
+ls -ld /etc/innopool-v2-mainnet /etc/innopool-v2-mainnet/* /opt/innopool-v2-mainnet/*
+```
+
+Expected:
+
+```
+drwx------ 4 root root ... /etc/innopool-v2-mainnet
+drwxr-xr-x 2 root root ... /etc/innopool-v2-mainnet/nginx
+drwx------ 2 root root ... /etc/innopool-v2-mainnet/tls
+drwxr-xr-x 2 root root ... /opt/innopool-v2-mainnet/releases
+drwxr-xr-x 2 root root ... /opt/innopool-v2-mainnet/src
+```
+
+## Step 4: download the pool's code and build its image
+
+This step downloads the pool's code from GitHub and builds the **pool's
+image** from the exact, tested version named by the pool tag you chose in
+Step 1. Every pool program runs from this one image.
+
+The image is named after the version's unique ID (its **commit**), for
+example `tigcomm-pool:15be04d1…`, and contains exactly what the tag names,
+nothing from the rest of the download. A copy of the same version is also
+unpacked into its own folder under `/opt/innopool-v2-mainnet/releases/`, for
+the stack file the pool runs from.
+
+The release also brings the stack's own command, **`pool-compose`**, which
+the block copies to `/usr/local/sbin/`. The rest of this guide uses it for
+everything: `pool-compose setup` writes the settings files (Step 7), and
+every other use, such as `pool-compose up -d` or `pool-compose logs api`, is
+a Docker Compose command. It adds what every one of those needs: your
+settings file, the release's stack file, and on testnet the practice
+database's file.
+
+It reads the pool tag from the settings file (Step 1), and adds the
+release's commit to that file as a new line, `POOL_COMMIT=…`. The build
+takes a few minutes the first time, while Docker downloads Python and the
+pool's add-ons.
+
+```sh
+. /root/innopool-deploy.env
+P=/opt/innopool-v2-mainnet/src/pool
+git clone https://github.com/tig-foundation/tig-community-pool.git $P
+
+POOL_COMMIT=$(git -C $P rev-list -n1 "$POOL_TAG")
+REL=/opt/innopool-v2-mainnet/releases/$POOL_COMMIT
+install -d -m 0755 "$REL"
+git -C $P archive "$POOL_TAG" | tar -x -C "$REL"
+git -C $P archive "$POOL_TAG" | docker build --build-arg POOL_COMMIT="$POOL_COMMIT" -t "tigcomm-pool:$POOL_COMMIT" -
+install -m 0700 "$REL/deploy/compose/pool-compose" /usr/local/sbin/pool-compose
+echo "POOL_COMMIT=$POOL_COMMIT" >> /root/innopool-deploy.env
+```
+
+If the build stops at once with `failed to read dockerfile` or `Dockerfile:
+no such file`, the pool tag is a release from before the Docker setup (see
+the note at the top of this guide).
+
+The worker's code isn't downloaded: members' computers fetch it from GitHub
+themselves, and setup (Step 7) fetches the one file the pool needs from it.
+
+**Check.** The settings file now ends with the commit, the image knows its
+own commit, the pool's add-ons load inside it, and the stack's command is in
+place:
+
+```sh
+. /root/innopool-deploy.env
+tail -n 1 /root/innopool-deploy.env
+docker run --rm tigcomm-pool:$POOL_COMMIT cat BUILD_COMMIT
+docker run --rm tigcomm-pool:$POOL_COMMIT python -c 'import psycopg2, fastapi, uvicorn, blake3, eth_account; print("add-ons ok")'
+command -v pool-compose
+```
+
+Expected: `POOL_COMMIT=` followed by the commit, the same commit again,
+`add-ons ok`, then `/usr/local/sbin/pool-compose`.
+
+## Step 5: the database's passwords
+
+> [!CAUTION]
+> **Testnet only:** these passwords are for the practice database that
+> Step 6 builds. A production pool's database is set up by its operator
+> ([why](#step-6-the-practice-databases-image)). It plugs into the pool
+> through the same files described below: write the three DSN files by hand,
+> in the same form, with the login details your database gives you.
+
+The pool keeps all its records in a **database**. The database has an
+administrator account and three **logins** for the pool (PostgreSQL calls
+them **roles**), each with its own password and its own job:
+
+| Login | Used by | Allowed to |
+|---|---|---|
+| `innopool_owner` | The `init` job, and you, when setting up or upgrading | Create and change the database's tables. It owns the database |
+| `innopool_runtime` | The pool's six programs, all day | Read and write records, but not change the tables' layout or rewrite history |
+| `innopool_observer` | Health checks and the report replay tool | Read records, and record reports the pool has already saved. None of the six programs uses it |
+
+Splitting them up means the pool's everyday programs can't damage the
+database's structure, even if one of them misbehaves.
+
+This step makes all four passwords at random, before the database exists.
+The practice database reads them from these files the first time it starts.
+Each goes into its own file in `/etc/innopool-v2-mainnet/` that only root
+can read:
+
+| File | Holds |
+|---|---|
+| `postgres-superuser-password` | The administrator's password |
+| `owner-password`, `runtime-password`, `observer-password` | The three logins' passwords |
+| `owner-dsn`, `runtime-dsn`, `observer-dsn` | The same three passwords, each written into a **DSN** |
+
+A **DSN** ("data source name") is one line with everything a program needs to
+connect to the database, in the form
+`postgresql://login:password@db:5432/innopool_v2_mainnet`. `db` is the
+practice database's name inside the stack; the pool's containers find it by
+that name. Setup (Step 7) copies the DSNs into the pool's settings, so you
+never type a password yourself.
+
+<!-- testnet-only -->
+```sh
+E=/etc/innopool-v2-mainnet
+umask 077
+for name in postgres-superuser owner runtime observer; do
+  openssl rand -hex 24 > $E/$name-password
+done
+for name in owner runtime observer; do
+  echo "postgresql://innopool_$name:$(cat $E/$name-password)@db:5432/innopool_v2_mainnet" > $E/$name-dsn
+done
+umask 022
+```
+
+`umask 077` makes the files created in between readable by root only;
+`umask 022` sets it back.
+
+Run this block **once**. Running it again makes new passwords. That does no
+harm before the pool's first start (Step 10), as long as you run setup
+(Step 7) again afterwards, so the settings files get the new logins. Once
+the pool has started, the database has the old passwords, so don't run it
+again then.
+
+**Check.** Seven files, all readable by root only, and the DSNs point at the
+database in the stack:
+
+<!-- testnet-only -->
+```sh
+ls -l /etc/innopool-v2-mainnet/*-password /etc/innopool-v2-mainnet/*-dsn
+cut -d@ -f2 /etc/innopool-v2-mainnet/runtime-dsn
+```
+
+Expected:
+
+```
+-rw------- 1 root root ... /etc/innopool-v2-mainnet/observer-dsn
+-rw------- 1 root root ... /etc/innopool-v2-mainnet/observer-password
+-rw------- 1 root root ... /etc/innopool-v2-mainnet/owner-dsn
+-rw------- 1 root root ... /etc/innopool-v2-mainnet/owner-password
+-rw------- 1 root root ... /etc/innopool-v2-mainnet/postgres-superuser-password
+-rw------- 1 root root ... /etc/innopool-v2-mainnet/runtime-dsn
+-rw------- 1 root root ... /etc/innopool-v2-mainnet/runtime-password
+db:5432/innopool_v2_mainnet
+```
+
+## Step 6: the practice database's image
+
+> [!CAUTION]
+> **Testnet only. Never use Steps 5, 6 and 11, or this image, for a
+> production pool.**
+>
+> This runs the database in a container on the same server as the pool. That
+> is fine for a practice pool with nothing of value in it. It is **not** a
+> production setup: the pool's database is its ledger of members' money, and
+> a production pool needs a database run to production standards (backups
+> you can restore, replication to a second location, monitoring, security
+> updates and support). The repository deliberately doesn't ship a database
+> setup for mainnet, and leaves how PostgreSQL is hosted to the operator
+> ([deployment notes](MAINNET_DEPLOYMENT.md)).
+>
+> For production, use a commercial provider that runs PostgreSQL for you, for
+> example [Tiger Data](https://www.tigerdata.com/) (Tiger Cloud, which runs
+> PostgreSQL 18). A production pool still needs the same three logins, tables
+> and permissions this image sets up, but set up on that database using the
+> provider's own tools and procedures. Check with the provider that it
+> supports what the pool's [backup design](BACKUP_OPERATIONS.md) relies on,
+> such as a dedicated replication login. A production stack leaves out the
+> testnet-only file from this step, and the pool reaches the database at the
+> address in its DSN files.
+
+The pool keeps all its records in its database: member accounts and
+balances, collateral holds, benchmarks, everything it has read from TIG and
+Base Sepolia, and the ledger of every money movement. The database program is
+**PostgreSQL** (often just "Postgres"), version 18.4.
+
+This step writes the files for a practice database image, built on top of
+the official PostgreSQL image, and builds it. Compared with plain PostgreSQL,
+the image:
+
+- **refuses to start unless the chain ID is 84532** (Base Sepolia), so it
+  can't end up in a mainnet stack by mistake;
+- on its **very first start**, while its data folder is still empty, creates
+  the pool's database and its three logins, with the passwords from Step 5;
+- has a command, `apply-testnet-grants`, which the `db-grants` job runs on
+  every start after the tables are updated. It sets what each login may do.
+
+Its data is kept in a Docker volume, `tigcomm-pool_db-data`, so it survives
+the container being restarted or replaced.
+
+All the files go into one folder; create it first:
+
+<!-- testnet-only -->
+```sh
+install -d -m 0755 /opt/innopool-v2-mainnet/testnet-db
+```
+
+### Part 1: the image's files
+
+Create each of these files in `/opt/innopool-v2-mainnet/testnet-db/`, with
+the contents shown.
+
+`Dockerfile`, the recipe for the image. It takes one file from the pool's
+image of the same commit: the release's own permission file, so the
+permissions always match that release's tables.
+
+<!-- testnet-only -->
+```dockerfile
+# =============================================================================
+#  TESTNET ONLY. NEVER USE THIS IMAGE FOR A PRODUCTION (MAINNET) POOL.
+# =============================================================================
+#
+# A practice PostgreSQL for a testnet pool's compose stack. It runs on the
+# same server as the pool, with no backups, replication, monitoring or
+# support. A production pool's database is its ledger of members' money: its
+# operator sets it up to production standards, for example with a commercial
+# PostgreSQL provider, and points the pool's DSN files at it.
+#
+# On top of the official PostgreSQL 18.4 image, this image:
+#   - refuses to start unless CHAIN_ID is 84532 (Base Sepolia, testnet);
+#   - on its very first start, creates the pool's database and its three
+#     logins, with the passwords from the mounted password files;
+#   - provides `apply-testnet-grants`, run by a one-off job after the pool's
+#     migrations, which sets what each login may do.
+#
+# Build it after the pool image, from this folder:
+#   docker build --build-arg POOL_COMMIT=<full commit> -t tigcomm-pool-testnet-db:<commit> .
+
+# The release's own grant file comes from the pool image of the same commit,
+# so the permissions always match that release's tables.
+ARG POOL_COMMIT
+FROM tigcomm-pool:${POOL_COMMIT} AS release
+
+FROM postgres:18.4-trixie@sha256:a02db8cac496f15b094798a38254f14d6e00741f709360e5e00bb6668ea31636
+ARG POOL_COMMIT
+LABEL org.opencontainers.image.title="Community Pool TESTNET practice database" \
+      org.opencontainers.image.description="TESTNET ONLY. Never use for a production pool." \
+      org.opencontainers.image.revision=${POOL_COMMIT}
+
+COPY logins.sql base-grants.sql /usr/local/share/innopool-testnet/
+COPY --from=release /opt/innopool-v2-mainnet/releases/${POOL_COMMIT}/deploy/v2-mainnet/grant-runtime-observer-privileges.sql \
+     /usr/local/share/innopool-testnet/
+COPY --chmod=0755 testnet-entrypoint.sh apply-testnet-grants /usr/local/bin/
+COPY --chmod=0755 10-pool-logins.sh /docker-entrypoint-initdb.d/
+
+ENTRYPOINT ["testnet-entrypoint.sh"]
+CMD ["postgres"]
+```
+
+`testnet-entrypoint.sh`, which runs first every time the database starts:
+
+<!-- testnet-only -->
+```sh
+#!/bin/sh
+# TESTNET ONLY: the practice database's entrypoint. Never for production.
+#
+# Checks this is a testnet stack, reads the three login passwords while still
+# root (the official entrypoint then switches to the postgres account, which
+# can't read the root-only password files), and hands over to the official
+# entrypoint. On the first start that runs /docker-entrypoint-initdb.d/.
+set -eu
+
+echo '*** TESTNET PRACTICE DATABASE. NOT FOR PRODUCTION: no backups, replication or monitoring. ***' >&2
+
+if [ "${CHAIN_ID:-}" != 84532 ]; then
+    echo "refusing to start: CHAIN_ID is '${CHAIN_ID:-}', not 84532 (Base Sepolia). This database is for testnet only." >&2
+    exit 1
+fi
+
+if [ "$(id -u)" = 0 ]; then
+    for name in owner runtime observer; do
+        if [ ! -s "/run/secrets/$name-password" ]; then
+            echo "refusing to start: /run/secrets/$name-password is missing or empty" >&2
+            exit 1
+        fi
+    done
+    POOL_OWNER_PASSWORD=$(cat /run/secrets/owner-password)
+    POOL_RUNTIME_PASSWORD=$(cat /run/secrets/runtime-password)
+    POOL_OBSERVER_PASSWORD=$(cat /run/secrets/observer-password)
+    export POOL_OWNER_PASSWORD POOL_RUNTIME_PASSWORD POOL_OBSERVER_PASSWORD
+fi
+
+exec docker-entrypoint.sh "$@"
+```
+
+`10-pool-logins.sh`, which runs only on the very first start:
+
+<!-- testnet-only -->
+```sh
+#!/bin/sh
+# TESTNET ONLY. Runs once, on the practice database's first start (empty data
+# folder): creates the pool's database and its three logins. The passwords
+# were read from the password files by testnet-entrypoint.sh.
+set -eu
+psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname postgres \
+    -v owner_password="$POOL_OWNER_PASSWORD" \
+    -v runtime_password="$POOL_RUNTIME_PASSWORD" \
+    -v observer_password="$POOL_OBSERVER_PASSWORD" \
+    -f /usr/local/share/innopool-testnet/logins.sql
+```
+
+`logins.sql`, the database and its three logins. `:'owner_password'` and the
+others are blanks, which `10-pool-logins.sh` fills in with the passwords, so
+no password is written in this file:
+
+<!-- testnet-only -->
+```sql
+-- TESTNET ONLY. The pool's database and its three logins; passwords are filled in by 10-pool-logins.sh.
+CREATE ROLE innopool_owner    LOGIN PASSWORD :'owner_password';
+CREATE ROLE innopool_runtime  LOGIN PASSWORD :'runtime_password';
+CREATE ROLE innopool_observer LOGIN PASSWORD :'observer_password';
+CREATE DATABASE innopool_v2_mainnet OWNER innopool_owner;
+REVOKE ALL ON DATABASE innopool_v2_mainnet FROM PUBLIC;
+GRANT CONNECT ON DATABASE innopool_v2_mainnet TO innopool_runtime, innopool_observer;
+```
+
+`base-grants.sql`, what the everyday login (`innopool_runtime`) and the
+observer login (`innopool_observer`) may do with the older tables. The newer
+ones are covered by the release's own permission file, applied straight
+after it. Some records, like the pool's spending limits and the list of
+applied migrations, can be read by the programs but only changed by the
+owner:
+
+<!-- testnet-only -->
+```sql
+-- TESTNET ONLY. Base permissions for the pool's logins (the guide's innopool-base-grants.sql).
+GRANT USAGE ON SCHEMA pool_v2 TO innopool_runtime, innopool_observer;
+GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA pool_v2 TO innopool_runtime, innopool_observer;
+GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA pool_v2 TO innopool_runtime, innopool_observer;
+-- Owner-only records; services may read them.
+REVOKE INSERT, UPDATE, DELETE ON TABLE
+    pool_v2.schema_migrations, pool_v2.pilot_limits, pool_v2.pilot_phases,
+    pool_v2.observation_gap_waivers, pool_v2.missing_block_policies,
+    pool_v2.retention_floors, pool_v2.retention_runs,
+    pool_v2.protocol_opening_credits, pool_v2.mainnet_protocol_opening_credits
+  FROM innopool_runtime, innopool_observer;
+-- Tables from migration 018 on get exactly what the release's grant file gives them.
+REVOKE ALL ON TABLE
+    pool_v2.chunk_last_ref, pool_v2.reservation_binaries, pool_v2.compact_block_copies,
+    pool_v2.verified_binaries, pool_v2.reference_captures, pool_v2.spending_caps
+  FROM innopool_runtime, innopool_observer;
+REVOKE UPDATE, DELETE ON TABLE pool_v2.runtime_images FROM innopool_runtime, innopool_observer;
+REVOKE INSERT ON TABLE pool_v2.runtime_images FROM innopool_observer;
+```
+
+`apply-testnet-grants`, the command the `db-grants` job runs. It logs in as
+the owner, with the DSN from `owner.env`:
+
+<!-- testnet-only -->
+```sh
+#!/bin/sh
+# TESTNET ONLY. Sets what the pool's everyday and observer logins may do with
+# each table: the base list, then the release's own grant file. Run as the
+# database owner (POOL_V2_DATABASE_DSN from owner.env) after the migrations,
+# and again after each upgrade. Safe to repeat.
+set -eu
+
+if [ "${CHAIN_ID:-}" != 84532 ]; then
+    echo "refusing: CHAIN_ID is '${CHAIN_ID:-}', not 84532 (Base Sepolia). This is for testnet only." >&2
+    exit 1
+fi
+dsn=${POOL_V2_DATABASE_DSN:?POOL_V2_DATABASE_DSN must name the database owner login}
+
+# Split postgresql://login:password@host:port/database into libpq's own
+# variables, so the password never appears on a command line (visible in ps).
+rest=${dsn#postgresql://}
+credentials=${rest%%@*}
+location=${rest#*@}
+address=${location%%/*}
+PGUSER=${credentials%%:*}
+PGPASSWORD=${credentials#*:}
+PGHOST=${address%%:*}
+PGPORT=${address##*:}
+PGDATABASE=${location#*/}
+export PGUSER PGPASSWORD PGHOST PGPORT PGDATABASE
+
+share=/usr/local/share/innopool-testnet
+psql -v ON_ERROR_STOP=1 --quiet -f "$share/base-grants.sql" -f "$share/grant-runtime-observer-privileges.sql"
+echo "testnet permissions applied"
+```
+
+### Part 2: add the database to the stack
+
+This file adds the practice database and the `db-grants` job to the stack,
+and makes the pool's programs wait until the permissions are set. Create
+`/opt/innopool-v2-mainnet/testnet-db/compose.testnet-db.yml` with this in it:
+
+<!-- testnet-only -->
+```yaml
+# =============================================================================
+#  TESTNET ONLY: a practice PostgreSQL inside the stack. Never for production.
+# =============================================================================
+# Added with a second -f. A production pool leaves this file out and points
+# its DSN files at the database its operator runs.
+
+x-testnet-db: &testnet-db
+  image: tigcomm-pool-testnet-db:${POOL_COMMIT:?POOL_COMMIT is not set}
+  environment:
+    CHAIN_ID: ${CHAIN_ID:?CHAIN_ID is not set}   # the image refuses anything but 84532
+
+services:
+  # The database. On its first start (empty data folder) it creates the pool's
+  # database and three logins from the password files. Its image is built
+  # beforehand from the testnet-db folder, like the pool image.
+  db:
+    <<: *testnet-db
+    environment:
+      CHAIN_ID: ${CHAIN_ID}
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres-password
+    volumes:
+      - db-data:/var/lib/postgresql
+      - ${POOL_CONFIG_DIR}/postgres-superuser-password:/run/secrets/postgres-password:ro
+      - ${POOL_CONFIG_DIR}/owner-password:/run/secrets/owner-password:ro
+      - ${POOL_CONFIG_DIR}/runtime-password:/run/secrets/runtime-password:ro
+      - ${POOL_CONFIG_DIR}/observer-password:/run/secrets/observer-password:ro
+    shm_size: 256m
+    cpus: 2
+    mem_limit: 2g
+    memswap_limit: 2g
+    stop_grace_period: 60s
+    restart: unless-stopped
+    # No ports: only the stack's own containers can reach it, by the name "db".
+    healthcheck:
+      # Over TCP on purpose: during its first start PostgreSQL runs a
+      # temporary socket-only server while it creates the logins, which
+      # mustn't count as ready.
+      test: [CMD, pg_isready, -h, 127.0.0.1, -U, postgres]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  # One-off job after the migrations: what each login may do with each table.
+  db-grants:
+    <<: *testnet-db
+    entrypoint: [apply-testnet-grants]
+    env_file: ${POOL_CONFIG_DIR}/owner.env
+    restart: "no"
+    depends_on:
+      init:
+        condition: service_completed_successfully
+
+  # The migrations wait for the database; the pool's programs wait for the
+  # permissions (added to what the main file already says).
+  init:
+    depends_on:
+      db:
+        condition: service_healthy
+  api:
+    depends_on: &after-grants
+      db-grants:
+        condition: service_completed_successfully
+  blocks:
+    depends_on: *after-grants
+  reports:
+    depends_on: *after-grants
+  funding:
+    depends_on: *after-grants
+  custody:
+    depends_on: *after-grants
+  coordinator:
+    depends_on: *after-grants
+
+# The practice database's files. Created once by the operator; compose never
+# deletes it, and refuses to start if it is missing.
+volumes:
+  db-data:
+    external: true
+    name: tigcomm-pool_db-data
+```
+
+The database has no port on the server at all: only the stack's own
+containers can reach it.
+
+### Part 3: build the image
+
+Build it from the folder, named after the same commit as the pool's image.
+Docker downloads the PostgreSQL image the first time.
+
+<!-- testnet-only -->
+```sh
+. /root/innopool-deploy.env
+docker build --build-arg POOL_COMMIT="$POOL_COMMIT" -t "tigcomm-pool-testnet-db:$POOL_COMMIT" /opt/innopool-v2-mainnet/testnet-db
+```
+
+**Check.** The image exists, and refuses to start with mainnet's chain ID:
+
+<!-- testnet-only -->
+```sh
+. /root/innopool-deploy.env
+docker image ls "tigcomm-pool-testnet-db:$POOL_COMMIT" --format '{{.Repository}}:{{.Tag}}'
+docker run --rm -e CHAIN_ID=8453 "tigcomm-pool-testnet-db:$POOL_COMMIT"
+```
+
+Expected: the image's name, then
+
+```
+*** TESTNET PRACTICE DATABASE. NOT FOR PRODUCTION: no backups, replication or monitoring. ***
+refusing to start: CHAIN_ID is '8453', not 84532 (Base Sepolia). This database is for testnet only.
+```
+
+## Step 7: the pool's settings files
+
+The pool's programs read a handful of settings files in
+`/etc/innopool-v2-mainnet/`. You write one of them yourself, the one with the
+TIG API key. The pool's **setup command** writes all the others from your
+settings file (Step 1) and the database login files (Step 5):
+
+| File | Read by | What's in it |
+|---|---|---|
+| `submission.env` | The coordinator only | The TIG API key. **You write this one** (Part 1) |
+| `service.json` | The API | Your two web addresses, the pool wallet, the network, and on/off switches (all off for now) |
+| `coordinator.json` | The coordinator, which creates benchmarks and submits them to TIG | The API address, the pool wallet, the network, and where it may download algorithms from |
+| `runtime.env` | The API | The everyday database login, and the **operator token** (see Part 2) |
+| `collector.env` | The four collectors and the coordinator | The everyday database login, and Base Sepolia's address |
+| `owner.env` | The `init` job | The owner database login |
+| `network.env` | `pool-compose` | The network's values that the stack's programs are started with |
+| `release-manifest.json`, `install_worker_v2.py` | The API and the coordinator | The **release manifest**: which pool and worker versions belong together, and the worker installer members download (see Part 2) |
+| `nginx/pool.conf`, `nginx/00-cloudflare-peers.conf` | nginx | nginx's settings for your two addresses, and Cloudflare's address list |
+| `tls/cloudflare-origin.key`, `tls/cloudflare-origin.csr` | nginx, and you in Step 8 | The certificate's private key, and the request you hand to Cloudflare |
+
+### Part 1: `submission.env`
+
+This file holds the TIG API key from Step 1, and only the coordinator is
+given it. Nothing is sent with it yet: the coordinator only uses the key
+once submissions are switched on in Step 19.
+
+Add this line to `/etc/innopool-v2-mainnet/submission.env` (a new file), with
+your key after the `=`:
+
+```text
+POOL_V2_TIG_API_KEY=PASTE_YOUR_TIG_API_KEY
+```
+
+Then make it readable by root only, like the other `.env` files:
+
+```sh
+chmod 0600 /etc/innopool-v2-mainnet/submission.env
+```
+
+### Part 2: run setup
+
+Setup runs in a throwaway container from the pool's image. It reads your
+settings file and the database login files, and writes the files in the
+table above. On the way it:
+
+- fills in the release's templates with your addresses, wallet and
+  network. For testnet, that means TIG testnet, Base Sepolia's chain ID
+  (`84532`), the test TIG token, and Base Sepolia's addresses;
+- builds the **release manifest** from the two tags. Members' computers ask
+  the pool which worker version to install, and the manifest is the answer:
+  the pool version, the worker version that goes with it, and the runtime
+  version. Setup fetches the worker installer from GitHub at the worker tag
+  and records its fingerprint (a **checksum**, which changes if even one
+  character of the file changes). Members' installers check their own
+  fingerprint against it, so an altered or outdated installer refuses to
+  run. The pool refuses to start if the manifest doesn't match its code;
+- makes a random **operator token**, the password for the pool's operator
+  page;
+- fetches Cloudflare's current address list for nginx;
+- makes the certificate's private key and the request for Cloudflare, and
+  prints the request.
+
+You can run setup again at any time; after changing your settings file, for
+example. It never replaces a secret that already exists (the operator token
+and the certificate key), and it keeps everything you change yourself later,
+such as the on/off switches. It only writes the values it owns: your
+addresses, the wallet, the network, the release and the file locations.
+
+```sh
+pool-compose setup
+```
+
+Expected: one line for each file, starting `wrote`, then
+`No certificate yet. Paste this request into Cloudflare to get the origin certificate:` and the
+request itself. You don't need to copy it now; Step 8 shows it again.
+
+If setup stops with `setup stopped:`, the rest of the line says what's
+wrong, for example a line missing from the settings file, a wallet address
+with capital letters, or a worker tag that isn't published on GitHub (then
+members couldn't install the worker). Correct it and run setup again.
+
+**The operator token.** `runtime.env` now contains a long random password on
+the line starting `POOL_V2_OPERATOR_TOKEN=`. It is what you type to sign in to
+the pool's operator page, and it gives full control of the pool. This prints
+it (everything after the `=`); copy it into your password manager now:
+
+```sh
+grep '^POOL_V2_OPERATOR_TOKEN=' /etc/innopool-v2-mainnet/runtime.env | cut -d= -f2
+```
+
+**Check.** Setup can also check everything without changing anything:
+
+```sh
+pool-compose setup --check
+```
+
+Expected, at this point:
+
+```
+PROBLEM: tls/cloudflare-origin.pem is missing: paste the origin certificate from Cloudflare
+1 problem(s) to fix before starting
+```
+
+The certificate is the only thing missing, and it comes from Cloudflare in
+Step 8. Any other `PROBLEM:` line says what to correct. If it also prints
+`note: submission.env is missing`, Part 1 wasn't done; the pool can start
+without it, but submissions stay off until the file holds the key.
+
+**Why two Base Sepolia addresses.** The custody collector uses Base's
+official `sepolia.base.org`, which always gives the same answer about which
+blocks are final. The API uses `base-sepolia-rpc.publicnode.com`, because it
+also answers one request the official address refuses: tracing a
+transaction. publicnode isn't used for the collector, because its machines
+disagree with each other about which blocks are final, and the collector then
+rejects most of what it reads.
+
+All the on/off switches (`funds_enabled`, `work_enabled`,
+`settlement_enabled`, `submissions_enabled`, `new_work_enabled`) stay `false`
+for now. You turn them on one at a time in Steps 18 and 19.
+
+## Step 8: Cloudflare and the certificate
+
+This step puts the pool on your two web addresses. Two things sit in front of
+the API:
+
+- **Cloudflare** is where the public sees the pool. Visitors and workers
+  connect to Cloudflare, which passes their requests on to your server. It
+  handles the padlock certificate that browsers check, and hides the server's
+  own address.
+- **nginx**, the web server, runs in its own container in the stack, with
+  the settings setup wrote in Step 7. It receives those requests on the
+  server, passes the website and API requests to the API, serves the
+  website's style and script files directly, and drops any connection that
+  didn't come through Cloudflare.
+
+The connection between Cloudflare and your server is encrypted too, using an
+**origin certificate**: a certificate Cloudflare issues just for that link.
+Setup made the request for it on the server; Cloudflare signs it, and you
+save the result back on the server. The secret half (the **private key**)
+never leaves the server.
+
+If you'd rather, Cloudflare can create the private key as well, and you copy
+both onto the server. That route is
+[the alternative after Part 3](#alternative-to-parts-1-and-3-let-cloudflare-make-the-key-too).
+Either way works; the first keeps the private key off Cloudflare and your
+computer.
+
+Do the parts in this order. From Part 2 until the pool starts in Step 10,
+visiting your addresses shows a Cloudflare error page; that's expected.
+
+### Part 1: the certificate request (server)
+
+(Skip this part if you're using
+[the alternative](#alternative-to-parts-1-and-3-let-cloudflare-make-the-key-too).)
+
+Setup saved the request it printed in Step 7. Show it again:
+
+```sh
+cat /etc/innopool-v2-mainnet/tls/cloudflare-origin.csr
+```
+
+Copy everything it prints, from `-----BEGIN CERTIFICATE REQUEST-----` to
+`-----END CERTIFICATE REQUEST-----`, including those two lines.
+
+### Part 2: Cloudflare settings (browser)
+
+In the Cloudflare dashboard, open your domain, then:
+
+1. **Origin certificate.** **SSL/TLS → Origin Server → Create Certificate.**
+   Choose **Use my private key and CSR** and paste the request from Part 1.
+   (For the alternative, follow
+   [its own instructions](#alternative-to-parts-1-and-3-let-cloudflare-make-the-key-too)
+   for this item instead.)
+   Under hostnames, list **both** addresses (for example
+   `testpool.example.org` and `testpool-api.example.org`), and remove any
+   others it pre-fills. Keep the 15-year validity and click **Create**. Leave
+   the page with the certificate open for Part 3.
+2. **DNS.** **DNS → Records → Add record**, twice: type **A**, the name is the
+   first part of each address (`testpool`, then `testpool-api`), the content
+   is your server's IP address, and **Proxy status** on (the orange cloud).
+   Use **A** records only (the server's IPv4 address), not **AAAA**: nginx
+   in its container can't see where an IPv6 connection came from, and would
+   turn Cloudflare away.
+3. **Encryption mode.** **SSL/TLS → Overview**: set it to **Full (strict)**.
+   That makes Cloudflare insist on the origin certificate when it connects to
+   your server.
+4. **Let workers through.** Cloudflare's **Browser Integrity Check** turns
+   away requests that don't look like they came from a web browser, and that
+   includes members' workers (they get `403`, error `1010`). Switch it off
+   just for the API: **Rules → Overview → Create rule → Configuration Rule**,
+   name it `Pool API worker requests`, choose **Edit expression** and paste
+   (with your API address):
+
+   ```text
+   (http.host eq "testpool-api.example.org" and starts_with(http.request.uri.path, "/api/v2/"))
+   ```
+
+   Add the setting **Browser Integrity Check → Off**, then **Deploy**.
+5. **Don't cache the API.** Cloudflare can keep copies of pages to serve them
+   faster. API answers must always be fresh. **Rules → Overview → Create
+   rule → Cache Rule**, name it `Pool API cache bypass`, expression
+   `(http.host eq "testpool-api.example.org")`, **Cache eligibility → Bypass
+   cache**, then **Deploy**.
+
+### Part 3: save the certificate (server)
+
+Copy the **Origin Certificate** text from the Cloudflare page (from
+`-----BEGIN CERTIFICATE-----` to `-----END CERTIFICATE-----`). On the server,
+paste it into a new file, `/etc/innopool-v2-mainnet/tls/cloudflare-origin.pem`.
+
+Then check it, and see when it expires (keep a note of the date):
+
+```sh
+pool-compose setup --check
+openssl x509 -in /etc/innopool-v2-mainnet/tls/cloudflare-origin.pem -noout -enddate
+```
+
+Expected: `everything is in place`, then the expiry date, about 15 years
+away. The check confirms the certificate belongs to setup's key, covers both
+your addresses, and doesn't expire within 30 days; if not, it says which.
+
+### Alternative to Parts 1 and 3: let Cloudflare make the key too
+
+Here Cloudflare creates both halves, the certificate and its private key, and
+you copy each into its file on the server, replacing the key setup made. Do
+this in place of Part 1, item 1 of Part 2, and Part 3, then carry on with the
+rest of Part 2.
+
+1. In Cloudflare: **SSL/TLS → Origin Server → Create Certificate.** Choose
+   **Generate private key and CSR with Cloudflare**, with key type **RSA
+   (2048)**. Under hostnames, replace what it pre-fills with **both** your
+   addresses (for example `testpool.example.org` and
+   `testpool-api.example.org`). Keep the 15-year validity and click
+   **Create**.
+2. On the next page, keep the key format on **PEM**. It shows two boxes:
+   **Origin Certificate** and **Private Key**. **Stay on this page until
+   both are saved: Cloudflare shows the private key only once.** If you lose
+   it, revoke that certificate in Cloudflare and create a new one.
+3. On the server, paste each box (including the `-----BEGIN` and `-----END`
+   lines) into its file. The key file already exists: replace its whole
+   contents with the **Private Key** box.
+
+   | File | Paste in |
+   |---|---|
+   | `/etc/innopool-v2-mainnet/tls/cloudflare-origin.pem` | The **Origin Certificate** box (a new file) |
+   | `/etc/innopool-v2-mainnet/tls/cloudflare-origin.key` | The **Private Key** box, in place of what's there |
+
+   If you saved the two boxes as files on your computer instead, copy them
+   to the server with `scp`, move them to the two paths above as root, and
+   then delete the copies on your computer: the private key shouldn't be
+   left lying around anywhere but the server.
+4. Run the check from Part 3. The expected result is the same.
+
+**Ports.** Once the pool starts, nginx's container listens on ports 80 and
+443 on all the server's addresses, so that Cloudflare can reach it. Docker
+opens those ports itself, even if a firewall such as `ufw` is active and
+doesn't list them; nginx drops every connection that doesn't come from
+Cloudflare. The API's port (18080) listens only on the server itself, for
+the checks in this guide, and the database has no port at all.
+
+## Step 9: the pool's volumes, and a last check
+
+The pool's records live in the volumes from
+[How the pool runs in Docker](#how-the-pool-runs-in-docker). You create them
+here, once, so that they belong to you rather than to Docker Compose.
+Docker Compose then only uses them. Two things follow from that:
+
+- **Compose can't delete them**, whatever command it is given.
+- **Compose refuses to start the pool if one is missing**, with
+  `external volume "tigcomm-pool_…" not found`. Without this, a missing
+  database volume would be replaced by a new, empty one, and the pool would
+  start again with no members and no balances.
+
+Each volume starts empty. The first time a container uses it, it takes the
+right owner and permissions from the pool's image. Running the command
+again does no harm: an existing volume is left as it is.
+
+```sh
+for name in spool-blocks spool-reports spool-funding spool-custody spool-starter-credit web; do
+  docker volume create tigcomm-pool_$name
+done
+docker volume create tigcomm-pool_db-data   # testnet only: the practice database
+```
+
+It prints the seven volume names.
+
+**Check: the end of Stage 1.** Setup's check finds nothing missing, the
+images are built, the volumes exist, Docker Compose can read the whole stack,
+and nginx accepts its settings and the certificate.
+
+Docker Compose won't read the stack without the two start heights, which
+only Step 10 works out, so the check stands in a `1` for each; nothing is
+started. The last command tests nginx's settings in a throwaway container of
+the same nginx image the stack uses (Docker downloads it the first time),
+without starting a web server:
+
+```sh
+. /root/innopool-deploy.env
+pool-compose setup --check
+docker image ls --format '{{.Repository}}:{{.Tag}}' | grep -E "^tigcomm-pool(-testnet-db)?:$POOL_COMMIT\$"
+docker volume ls -q --filter name=tigcomm-pool_ | sort | tr '\n' ' '; echo
+TIG_START_HEIGHT=1 BASE_START_HEIGHT=1 pool-compose config --quiet && echo "stack settings ok"
+TIG_START_HEIGHT=1 BASE_START_HEIGHT=1 pool-compose config --services | sort | tr '\n' ' '; echo
+docker run --rm --add-host api:127.0.0.1 -v /etc/innopool-v2-mainnet/nginx:/etc/nginx/conf.d:ro \
+  -v /etc/innopool-v2-mainnet/tls:/etc/innopool-v2-mainnet/tls:ro \
+  "$(grep -o 'nginx:[^ ]*@sha256:[0-9a-f]*' /opt/innopool-v2-mainnet/releases/$POOL_COMMIT/deploy/compose/compose.yml)" nginx -t
+```
+
+Expected (the two images may be listed the other way round):
+
+```
+everything is in place
+tigcomm-pool:<your commit>
+tigcomm-pool-testnet-db:<your commit>
+tigcomm-pool_db-data tigcomm-pool_spool-blocks tigcomm-pool_spool-custody tigcomm-pool_spool-funding tigcomm-pool_spool-reports tigcomm-pool_spool-starter-credit tigcomm-pool_web
+stack settings ok
+api blocks coordinator custody db db-grants funding init nginx reports web-assets
+```
+
+and, at the end, nginx's `syntax is ok` and `test is successful`.
+
+A message such as `env file /etc/innopool-v2-mainnet/runtime.env not found`
+or `required variable … is missing a value` names the file or setting that's
+missing. That ends Stage 1.
+
+## Stage 2: start
+
+Everything the pool reads is now in place. This stage starts the whole pool
+with one command, then checks each part in the order it started: the
+database, the API, the public addresses, the collectors and the coordinator.
+In between come the one-time actions that need a running pool: pausing new
+work and setting the spending limit, and recording the fee credit and the gas
+money. Last come the switches that open the pool to members.
+
+## Step 10: start the pool
+
+Two starting points are given to the collectors. **Once the pool has
+started, they must never change:**
+
+- **The TIG start height**: the TIG block the blocks collector starts reading
+  from, set to TIG testnet's newest block.
+- **The Base start height**: the Base Sepolia block the custody collector
+  starts from. The wallet's opening balance is taken as it was just before
+  it. It's set to Base Sepolia's newest **finalized** block (one that can no
+  longer change) plus one.
+
+They are worked out **in the same command that starts the pool**. The
+blocks collector only ever reads TIG's newest block and never goes back for
+older ones, so any TIG block made between working out its start height and
+the collector starting would be missing for good. The pool counts a missing
+block as one where nobody earned anything; more than 10 in a round raise a
+warning, and more than 50 hold the round back for review.
+
+**First, say that this is the pool's first start.** The `init` job refuses
+to set up an empty database unless you say so. On an established pool, an
+empty database means something has gone badly wrong: the database login
+points at the wrong database, or the pool's records are missing. Carrying on
+would start the pool again with no members and no balances, so `init` stops
+the start instead. For this first start only, add this line to the end of
+`/root/innopool-deploy.env`:
+
+```text
+FIRST_START=yes
+```
+
+You take it out again straight after the check below.
+
+The command:
+
+1. works out each height and adds it to the settings file as a new line,
+   `BASE_START_HEIGHT=…` and `TIG_START_HEIGHT=…`, but only if that
+   collector has never started. A collector that has started has saved
+   something in its spool volume, so `never_started` checks whether the
+   volume doesn't exist yet or is still empty, looking inside it with a
+   throwaway container. If a height is already there from an earlier try,
+   its old line is deleted first;
+2. starts the whole stack.
+
+So if the start stops with an error, you can fix the cause and run the same
+block again: until a collector has started, its height is worked out afresh.
+Once it has started, its height is kept.
+
+```sh
+E=/root/innopool-deploy.env
+. $E
+never_started() {
+  docker volume inspect "tigcomm-pool_spool-$1" >/dev/null 2>&1 || return 0
+  [ -z "$(docker run --rm -v "tigcomm-pool_spool-$1:/spool:ro" --entrypoint ls "tigcomm-pool:$POOL_COMMIT" -A /spool)" ]
+}
+if never_started custody; then
+  sed -i '/^BASE_START_HEIGHT=/d' $E
+  echo "BASE_START_HEIGHT=$(curl -fsS -X POST https://sepolia.base.org -H 'Content-Type: application/json' \
+    -d '{"jsonrpc":"2.0","id":1,"method":"eth_getBlockByNumber","params":["finalized",false]}' \
+    | python3 -c 'import json,sys; print(int(json.load(sys.stdin)["result"]["number"], 16) + 1)')" >> $E
+fi
+if never_started blocks; then
+  sed -i '/^TIG_START_HEIGHT=/d' $E
+  echo "TIG_START_HEIGHT=$(curl -fsS https://testnet-api.tig.foundation/get-block \
+    | python3 -c 'import json,sys; print(json.load(sys.stdin)["block"]["details"]["height"])')" >> $E
+fi
+tail -n 2 $E
+pool-compose up -d
+```
+
+**What the `sed` commands change.** Each deletes one line, and only if it is
+there:
+
+| File | Line | Becomes |
+|---|---|---|
+| `/root/innopool-deploy.env` | `BASE_START_HEIGHT=…` (from an earlier try) | removed, then added again with a fresh height |
+| | `TIG_START_HEIGHT=…` (from an earlier try) | removed, then added again with a fresh height |
+
+The two heights print first, for example `BASE_START_HEIGHT=` followed by a
+number in the tens of millions, and `TIG_START_HEIGHT=1392450`. Then Docker
+Compose starts the services in order, which takes about half a minute. It
+waits for each step before the next: the database, then `init`, then
+`db-grants`, then the rest. It ends with a line for each service, such as
+`Container tigcomm-pool-nginx-1 Started`.
+
+**Check.** Every service is in the state it should be:
+
+```sh
+pool-compose ps -a --format '{{.Service}}: {{.Status}}' | sort -t: -k1,1
+pool-compose logs init db-grants web-assets
+```
+
+Expected (the times differ):
+
+```
+api: Up 1 minute (healthy)
+blocks: Up 1 minute
+coordinator: Up 1 minute
+custody: Up 1 minute
+db: Up 1 minute (healthy)
+db-grants: Exited (0) 1 minute ago
+funding: Up 1 minute
+init: Exited (0) 1 minute ago
+nginx: Up 1 minute
+reports: Up 1 minute
+web-assets: Exited (0) 1 minute ago
+```
+
+and, from the three one-off jobs:
+
+```
+init-1        | 29 migrations applied, 7 ledger accounts open
+db-grants-1   | testnet permissions applied
+web-assets-1  | installed assets/237af6f6…/app.js
+web-assets-1  | installed assets/cbb4aca1…/style.css
+```
+
+If you ran the block more than once, there are more lines, from the earlier
+tries; the website files then also say `already in place`.
+
+`Exited (0)` is right for the three jobs: they did their work and finished.
+`(healthy)` on the API means it answers its own check. The number of
+migrations depends on the release.
+
+**Now take the first-start line out again.** Delete the line `FIRST_START=yes`
+from `/root/innopool-deploy.env`. From now on `init` refuses an empty
+database, which is the protection you want. It also refuses to run while the
+line is still there, now that the database holds the pool's records, so the
+line can't be forgotten: the next upgrade would stop and tell you to delete
+it.
+
+If a service is missing, or says `Exited (1)` or `Restarting`, its log says
+why: `pool-compose logs <service>`. The API refuses to start if anything in
+its settings doesn't match, for example if the release manifest names a
+different commit from the image (Step 7), if the worker installer's checksum
+is wrong (Step 7), or if it can't log in to the database (Steps 5 and 7).
+After fixing the cause, run the block above again. If `init` had already
+printed `migrations applied` on the earlier try, delete the `FIRST_START=yes`
+line first; if you forget, `init` stops with a message saying so.
+
+If `init` stops with `refusing to set up an empty database` on this first
+start, the `FIRST_START=yes` line is missing or mistyped.
+
+**Starting on boot.** Nothing else to do: Docker restarts every service that
+runs all the time when the server restarts, until you stop it yourself
+([Looking after the stack](#looking-after-the-stack)).
+
+## Step 11: check the database
+
+> [!CAUTION]
+> **Testnet only:** these checks look inside the practice database. With a
+> production database, use your provider's tools to check the same things.
+
+The practice database was created on its first start: the pool's database
+and the three logins (Step 6). `init` then created the tables and opened the
+pool's accounts, and `db-grants` set the permissions.
+
+A **table** is like a spreadsheet inside the database: members, balances,
+benchmarks and so on each get one. The pool's code comes with a numbered list
+of **migrations**: small scripts that each create or change some tables,
+applied in order. The pool's **accounts** are the named accounts of its
+ledger: every amount is recorded as a move from one to another, for example
+from "TIG's side" to "the operator's fee money".
+
+`psql` is PostgreSQL's command-line tool; `docker exec` runs it inside
+the database's container, `tigcomm-pool-db-1`.
+
+<!-- testnet-only -->
+```sh
+docker exec tigcomm-pool-db-1 psql -U postgres -Atc \
+  "SELECT datname || ' owned by ' || pg_get_userbyid(datdba) FROM pg_database WHERE datname='innopool_v2_mainnet'"
+for name in owner runtime observer; do
+  docker exec -e PGPASSWORD="$(cat /etc/innopool-v2-mainnet/$name-password)" tigcomm-pool-db-1 \
+    psql -h 127.0.0.1 -U innopool_$name -d innopool_v2_mainnet -Atc "SELECT current_user || ' can log in'"
+done
+docker exec tigcomm-pool-db-1 psql -U innopool_runtime -d innopool_v2_mainnet -Atc \
+  "SELECT has_table_privilege('pool_v2.members','SELECT'),
+          (SELECT rolsuper FROM pg_roles WHERE rolname = current_user),
+          (SELECT nspowner::regrole::text FROM pg_namespace WHERE nspname = 'pool_v2')"
+docker exec tigcomm-pool-db-1 psql -U innopool_owner -d innopool_v2_mainnet -Atc \
+  "SELECT (SELECT count(*) FROM pool_v2.schema_migrations) || ' migrations, ' || (SELECT count(*) FROM pool_v2.accounts) || ' accounts'"
+```
+
+Expected:
+
+```
+innopool_v2_mainnet owned by innopool_owner
+innopool_owner can log in
+innopool_runtime can log in
+innopool_observer can log in
+t|f|innopool_owner
+29 migrations, 7 accounts
+```
+
+- The three `can log in` lines check each password from Step 5.
+  `password authentication failed` on one of them means that password file
+  doesn't match the database. That happens if Step 5 was run again after the
+  database's first start.
+- `t|f|innopool_owner`: the everyday login can read the members table (`t`,
+  yes), it is not an administrator (`f`, no), and `innopool_owner` owns the
+  tables.
+
+## Step 12: check the API
+
+The **API** is the pool's main program. It serves the website, answers
+members' workers, and runs the operator page. When it starts, it checks its
+settings and refuses to run if anything doesn't match, so if it is running,
+Stage 1 fits together.
+
+It answers on the server itself at `127.0.0.1:18080`, with a summary of how
+it is set up (its **capabilities**):
+
+```sh
+curl -fsS http://127.0.0.1:18080/api/v2/capabilities | python3 -m json.tool
+```
+
+Expected: a block of settings. The ones to look at:
+
+```
+    "funds_enabled": false,
+    "work_enabled": false,
+    "work_block_reason": "spending-cap-unset",
+    "settlement_enabled": false,
+    "chain_id": 84532,
+    "origin": "https://testpool.example.org",
+    "api_origin": "https://testpool-api.example.org",
+    "release_digest": "…",
+    "pool_commit": "…your commit…",
+    "custody": "0x…your pool wallet…",
+    "token": "0x3366feee9bbe5b830df9e1fa743828732b13959a",
+```
+
+- `chain_id` 84532 and the `token` show it is on testnet.
+- `origin` and `api_origin` are your two addresses from Step 1, and
+  `custody` is your pool wallet.
+- `pool_commit` is the commit from Step 4, and `release_digest` is a
+  fingerprint of the release manifest from Step 7.
+- `spending-cap-unset` is expected: the pool won't spend anything until you
+  set a spending limit, which is Step 14.
+
+## Step 13: check the public addresses
+
+nginx started as soon as the API answered, so the pool is already on its
+public addresses. These checks run on the server, but they go out to
+Cloudflare and back in through the public addresses, just as a visitor's
+would:
+
+```sh
+. /root/innopool-deploy.env
+curl -s -o /dev/null -w '%{http_code} website\n' https://$POOL_HOST/
+curl -s https://$API_HOST/api/v2/capabilities; echo
+curl -s -o /dev/null -w '%{http_code} wrong worker token\n' -H 'Authorization: Bearer invalid' -H 'X-InnoPool-Version: 2.0' \
+  https://$API_HOST/api/v2/work-requests/00000000-0000-0000-0000-000000000000
+curl -s -o /dev/null -w '%{http_code} direct, not via Cloudflare\n' --max-time 5 \
+  --resolve $API_HOST:443:127.0.0.1 -k https://$API_HOST/api/v2/capabilities
+```
+
+Expected:
+
+```
+200 website
+{"api_version":"2.0", … "chain_id":84532, … }
+401 wrong worker token
+000 direct, not via Cloudflare
+```
+
+- `200`: the website loads.
+- The second line is the same summary as in Step 12, now over the internet.
+- `401`: the API turned away a made-up worker login, which is right. A `403`
+  here means Cloudflare blocked it first: check the Configuration Rule in
+  Step 8, Part 2.
+- `000`: nginx dropped a connection that didn't come through Cloudflare.
+
+Common problems:
+
+| You see | Meaning |
+|---|---|
+| `521` or `522` | Cloudflare can't reach nginx: check `pool-compose ps nginx` says `Up`, and that nothing else blocks port 443. |
+| `525` or `526` | Cloudflare doesn't accept the certificate: check Step 8, Part 3, and that the mode is Full (strict) with an **origin** certificate. |
+| `502` | nginx is up but the API isn't: `pool-compose ps api` and `pool-compose logs api`. |
+| `000` on the first three | The addresses don't exist yet; new DNS records can take a few minutes. |
+
+Finally, open `https://testpool.example.org/` (your address) in your browser
+to see the website.
+
+You can also sign in to the operator page at
+`https://testpool.example.org/operator` with the operator token from Step 7.
+
+## Step 14: pause new work and set a spending limit
+
+Two safety settings, both recorded in the database:
+
+- **Pause new work.** While paused, the pool hands out no new benchmarks.
+  The custody collector only records the pool wallet's opening balance while
+  new work is paused, so until you do this, it waits (Step 15). It stays
+  paused until launch.
+- **Spending limit** (the "spending cap"). The pool pays two kinds of fee
+  from its wallet: TIG's fee for each benchmark it submits, and Base gas for
+  each transfer it sends. The limit sets the most it may spend on each, in
+  any 24 hours and on any single attempt. Until a limit is set, the pool
+  spends nothing at all.
+
+The commands talk to the API on the server, using the operator token from
+Step 7. (The operator page has buttons for both too; the commands make the
+result easy to check.)
+
+Amounts are written in the token's smallest unit: 1 TIG is
+`1000000000000000000` (a 1 followed by 18 zeros), and so is 1 ETH. The
+example limit is 1 TIG of fees and 0.0005 ETH of gas per day, at most
+0.01 TIG and 0.00005 ETH per attempt. On testnet these are free test tokens,
+so the exact numbers matter little; on mainnet, choose them as a budget.
+
+Run the first two lines as root, in the same terminal as the two `curl`
+commands. The token only exists in the terminal where it was read.
+
+```sh
+OPERATOR_TOKEN=$(grep '^POOL_V2_OPERATOR_TOKEN=' /etc/innopool-v2-mainnet/runtime.env | cut -d= -f2)
+echo "${#OPERATOR_TOKEN} characters"     # must say 64; 0 means it wasn't read (not root?)
+
+curl -fsS -X POST http://127.0.0.1:18080/api/v2/operator/controls/new-work \
+  -H "Authorization: Bearer $OPERATOR_TOKEN" -H 'Content-Type: application/json' \
+  -d '{"paused": true, "reason": "setup: new work stays paused until launch", "event_key": "setup-pause-1"}'; echo
+
+curl -fsS -X POST http://127.0.0.1:18080/api/v2/operator/spending-cap \
+  -H "Authorization: Bearer $OPERATOR_TOKEN" -H 'Content-Type: application/json' \
+  -d '{"window_seconds": 86400,
+       "tig_fee_window_units": "1000000000000000000", "tig_fee_attempt_units": "10000000000000000",
+       "native_fee_window_units": "500000000000000",  "native_fee_attempt_units": "50000000000000",
+       "reason": "launch budget: 1 TIG fees and 0.0005 ETH gas per day", "event_key": "setup-cap-1"}'; echo
+```
+
+Each command prints back what it recorded: the first shows
+`"after_value":true`, the second the limits you set.
+
+A `401` error means the token was empty (see the `64` line above). A `403`
+means a token was sent but it's the wrong one.
+
+Each change carries an **event key** (`setup-pause-1`, `setup-cap-1`): a
+name for that one change. Sending the same command again is harmless: the
+pool recognises the key and replies with the original record, marked
+`"replayed":true`. Reusing a key with different content is refused, which
+stops a change being applied twice by accident. To change the limit later,
+use a new key, such as `setup-cap-2`.
+
+**Check.**
+
+```sh
+curl -fsS http://127.0.0.1:18080/api/v2/capabilities | python3 -m json.tool | grep -E 'new_work_paused|work_block_reason'
+```
+
+Expected:
+
+```
+    "new_work_paused": true,
+    "work_block_reason": "operator-pause",
+```
+
+In Step 12 the reason was `spending-cap-unset`. Now that a limit exists, the
+only thing holding work back is your pause.
+
+## Step 15: check the collectors and the coordinator
+
+Four of the pool's programs are **collectors**: each one watches something
+outside the pool and writes what it sees into the database.
+
+- **blocks** reads every new TIG testnet block, from the TIG start height on.
+  That's how the pool learns what happened to its benchmarks and what each
+  member has earned.
+- **reports** reads TIG's round reports, which the pool needs when it
+  settles each round.
+- **funding** watches the pool's prepaid fee balance at TIG. It prints
+  nothing while things are fine.
+- **custody** watches the pool wallet on Base Sepolia, from the Base start
+  height on, so every token that comes in or goes out is accounted for.
+  **Its first reading records the wallet's opening balance**, once and for
+  good. It only does that while new work is paused, so until Step 14 it kept
+  waiting; once paused, it records the balance within a few seconds.
+
+The fifth is the **coordinator**, which creates benchmarks, hands them to
+members and submits them to TIG. Submissions are still switched off (that
+happens at launch, in Step 19) and new work is paused, so it submits nothing.
+It does look up the official program for each active challenge.
+
+Your pool wallet is still empty (Step 1), so the opening balance is zero.
+That's fine: funds you send it later are recorded on the operator page as the
+operator's funding.
+
+**Check.** Each one's latest messages look right:
+
+```sh
+for name in blocks custody coordinator; do
+  echo "== $name"; pool-compose logs --no-log-prefix --tail 4 $name | cut -c1-160
+done
+```
+
+| Program | What it should say |
+|---|---|
+| blocks | `database capture: {… "complete": true, … "height": …}`, with a height at or above your TIG start height. It shouldn't warn `missing block observations`. If TIG testnet is stalled it also warns `block collection is behind the configured freshness limit`; that clears by itself once testnet moves again |
+| custody | `custody capture recorded: {… 'healthy': True, 'reason': 'reconciled'}`. The first one is the opening balance |
+| coordinator | `pinned vehicle_routing runtime 0.0.8 for c002`, the same for knapsack (`c003`) and energy arbitrage (`c008`), then `coordinator progress: …` every 3 seconds |
+
+reports and funding print little or nothing at this stage.
+
+Before Step 14, custody logs `custody evidence retained: Conflict` every few
+seconds: that's it waiting for the pause. Afterwards it may still log
+`custody evidence retained: FundsError` now and then, followed by
+`custody capture recorded` a few seconds later. That's one read the collector
+didn't trust, and it tried again. It is only a problem if the warning keeps
+repeating with no `recorded` line in between. In that case, check that
+`/etc/innopool-v2-mainnet/collector.env` says
+`POOL_V2_CUSTODY_RPC_URL=https://sepolia.base.org`.
+
+**Now check the operator page.** Open `https://testpool.example.org/operator`
+(your address), sign in with the operator token from Step 7 if you aren't
+already, and reload it. Expect:
+
+- **Wallet reconciliation** ready, with zero opening funds. If it isn't yet,
+  give the custody collector a minute and reload.
+- New work **paused**, and your spending limit shown.
+- Block observation following TIG testnet's newest block.
+- Submission fee funding not ready yet. Its free credit is recorded in the
+  next step.
+
+## Step 16: record the free fee credit
+
+TIG charges a small fee for each benchmark the pool submits. The fees come
+out of a prepaid **fee balance** that TIG keeps for the pool wallet, and the
+pool keeps its own record of that balance so it can check TIG's figure. On
+testnet, TIG gives every new address a fee balance of **10 TIG** for free
+([TIG's docs](https://docs.tig.foundation/deposits/make-topups)). The pool
+wallet got it when you connected it to TIG's dashboard in Step 1. This step
+writes it into the pool's records, so the two figures agree.
+
+The credit can only be recorded **once**, and only while TIG still shows
+exactly 10 TIG and no top-ups. So until it is recorded, **don't top up** the
+fee balance on TIG's dashboard (the **Top-Up TIG** / **Burn Tokens**
+buttons). Top-ups are made through the pool later.
+
+> [!WARNING]
+> **Part 2 needs TIG testnet to be running.** The pool only trusts a fee
+> balance read from a TIG block less than 2 minutes old. Testnet sometimes
+> stalls (it stood still at block 1389619 from 26 October until 18 November
+> 2026), and while it does, the command in Part 2 refuses with `Funding
+> observation incomplete; no starter credit initialized.` Nothing is lost by
+> waiting: do Part 1, then Part 2 once testnet moves. To see whether it's
+> moving, check that the age printed here is under a minute:
+>
+> ```sh
+> curl -fsS https://testnet-api.tig.foundation/get-block | python3 -c 'import json,sys,time; d=json.load(sys.stdin)["block"]["details"]; print("block", d["height"], "age", round(time.time()-int(d["timestamp"])), "seconds")'
+> ```
+
+### Part 1: check TIG has the credit
+
+TIG's public data should know the pool wallet and its 10 TIG:
+
+```sh
+. /root/innopool-deploy.env
+B=$(curl -fsS https://testnet-api.tig.foundation/get-block | python3 -c 'import json,sys; print(json.load(sys.stdin)["block"]["id"])')
+curl -fsS "https://testnet-api.tig.foundation/get-player-data?block_id=$B&player_id=$POOL_WALLET" | python3 -c '
+import json,sys; d=json.load(sys.stdin); p=d["player"]
+print("player:", "known" if p else "not known yet")
+print("fee balance:", int(p["state"]["available_fee_balance"])/1e18 if p and p.get("state") else 0, "TIG")
+print("top-ups:", len(d["topups"]))'
+```
+
+Expected:
+
+```
+player: known
+fee balance: 10.0 TIG
+top-ups: 0
+```
+
+Before the wallet is connected on the dashboard, TIG answers
+`player: not known yet`, `fee balance: 0 TIG`. TIG doesn't say exactly when
+the 10 TIG appears, and while testnet is stalled it may not show up until
+testnet moves again. If it still says "not known yet", check that you
+connected the pool wallet (not your own account) in Step 1, item 6, and
+check again once testnet is running.
+
+### Part 2: record the credit
+
+This takes a fresh reading of the fee balance from TIG, saves it as
+evidence, and records the 10 TIG in the pool's books as operator money for
+fees. It doesn't create any wallet funds or member money. It changes records
+only the database owner may change, so it runs in a one-off container with
+the owner login. The stack has a service for it, `testnet-credit`, which
+`pool-compose up` never starts: it only runs when you ask for it. It takes
+the wallet and your operator name from the settings file, and keeps its
+evidence in its own volume, `tigcomm-pool_spool-starter-credit`.
+
+<!-- testnet-only -->
+```sh
+pool-compose run --rm testnet-credit
+```
+
+**Check.** It prints one line like this (with your wallet and longer IDs):
+
+```
+{"source": "tig-testnet-starter", "player_id": "0x7401…", "amount_units": "10000000000000000000", "capture_id": "…", "journal_id": "…", "custody_funds_created": false}
+```
+
+Running it again is safe and prints the same line. On the operator page,
+**Submission fee funding** should then turn ready within a minute, with a
+submission balance of 10 TIG.
+
+If it prints `Funding observation incomplete`, testnet is stalled or TIG
+didn't answer; check the block age above and try again later. If it stops
+with `starter credit requires exactly 10 TIG and no top-up history`, Part 1
+didn't show exactly `10.0 TIG` and `top-ups: 0`. If TIG doesn't know the
+wallet yet, connect it as in Step 1, item 6, and try again later. If the fee
+balance was topped up before the credit was recorded, don't try to fix that
+by hand; ask before going further.
+
+## Step 17: give the pool wallet test ETH for gas
+
+Every transaction the pool wallet sends on Base Sepolia (paying a member's
+withdrawal, topping up the fee balance at TIG) costs a little ETH as **gas**.
+This step puts some test ETH in the wallet and records it in the pool's books
+as the operator's gas money (**Network fee funds** on the operator page).
+
+The pool doesn't record incoming ETH by itself. The custody collector only
+notices that the wallet now holds more ETH than the books say, and shows
+**Wallet reconciliation** as "Check required" until you record where it came
+from. You do that on the operator page, once the transfer is **finalized**:
+on Base Sepolia that takes about half an hour.
+
+Get the test ETH into **your own** MetaMask account first, then send it on to
+the pool wallet. Faucets often send through a program on the blockchain
+rather than straight from one wallet to another, and the pool would then
+need extra details to verify it. A plain send from your own account needs
+only its transaction hash.
+
+How much: the pool's gas use is tiny, and your spending limit from Step 14
+allows 0.0005 ETH a day. A transfer on Base Sepolia costs well under
+0.00001 ETH, so 0.001 ETH lasts for hundreds of them.
+
+1. **Get test ETH** (Browser). Use one of the Base Sepolia faucets listed in
+   [Base's docs](https://docs.base.org/base-chain/tools/network-faucets), for
+   example the [Coinbase Developer Platform
+   faucet](https://portal.cdp.coinbase.com/onchain-tools/faucet) (needs a
+   free Coinbase developer account). Ask for **Base Sepolia** ETH, to your
+   own account's address, **not** the pool wallet. It pays 0.0001 ETH per
+   claim (up to 1,000 claims a day), so claim about 11 times to get just
+   over 0.001 ETH; the extra covers the fee for your own send in step 2.
+   Some faucets (Alchemy, QuickNode, Chainstack) only pay addresses that
+   already hold real ETH on Ethereum mainnet, and say so with a message like
+   "you need at least 0.001 ETH on Ethereum Mainnet". The Coinbase faucet
+   asks for a sign-in instead.
+2. **Send it to the pool wallet** (MetaMask). On the Base Sepolia network,
+   from your own account, send 0.001 ETH to the pool wallet address from
+   Step 1. Leave everything else as MetaMask suggests.
+3. **Copy the transaction hash.** In MetaMask open **Activity**, click the
+   transfer and choose **View on block explorer**. The hash is the long code
+   starting `0x` at the top of that page.
+4. **Wait for it to be finalized**, about 30 minutes. In the meantime the
+   operator page may show Wallet reconciliation as "Check required" with
+   "custody balances, transactions or canonical history require
+   reconciliation". That's expected: the wallet holds ETH the books don't
+   know about yet.
+5. **Record it** (operator page). Under **Wallet reconciliation**, click
+   **Record native funding**, paste the transaction hash, leave the call path
+   empty, and click **Verify receipt**. If it says the transfer is not
+   finalized yet, wait ten minutes and try again. Recording the same
+   transfer twice does no harm; it's only counted once.
+
+**Check.** On the operator page, **Network fee funds** shows 0.001, and
+Wallet reconciliation turns back to **Reconciled** within a minute or two.
+On the server, the books and the latest wallet check should agree (this
+looks inside the practice database; on production, use your provider's
+tools):
+
+```sh
+docker exec tigcomm-pool-db-1 psql -U innopool_owner -d innopool_v2_mainnet -Atc \
+  "SELECT round(balance/1e18, 6) || ' ETH' FROM pool_v2.accounts WHERE id='operator:custody:NATIVE'"
+docker exec tigcomm-pool-db-1 psql -U innopool_owner -d innopool_v2_mainnet -Atc \
+  "SELECT healthy, reason, round(actual_native/1e18, 6) AS wallet_eth, round(recorded_native/1e18, 6) AS ledger_eth
+   FROM pool_v2.custody_checks WHERE actual_native IS NOT NULL ORDER BY id DESC LIMIT 1"
+```
+
+Expected (with your amount):
+
+```
+0.001000 ETH
+t|reconciled|0.001000|0.001000
+```
+
+**If the faucet paid the pool wallet directly.** That's fine, but the ETH
+arrived through the faucet's program (the explorer lists it under
+"Internal transactions"), so you need its **call path** as well as the
+hash. The call path says where inside the transaction the payment sits. This
+prints it (put the faucet transaction's hash in place of `PASTE_HASH`):
+
+```sh
+. /root/innopool-deploy.env
+TX=PASTE_HASH
+curl -fsS -H 'Content-Type: application/json' https://base-sepolia-rpc.publicnode.com \
+  -d '{"jsonrpc":"2.0","id":1,"method":"trace_transaction","params":["'$TX'"]}' |
+python3 -c '
+import json,sys; w=sys.argv[1].lower(); found=0
+for f in json.load(sys.stdin)["result"]:
+  a=f["action"]
+  if f.get("type")=="call" and a.get("callType")=="call" and a["to"].lower()==w and int(a["value"],16)>0:
+    found=1; print("call path:", ".".join(map(str,f["traceAddress"])) or "(empty: direct transfer)",
+      " ETH:", int(a["value"],16)/1e18, " failed" if f.get("error") else "")
+if not found: print("no ETH sent to the pool wallet in this transaction")' $POOL_WALLET
+```
+
+It prints something like `call path: 0.0  ETH: 0.0001`. Record it as in
+step 5, but type just the path part (here `0.0`; it's only numbers and dots)
+into the call path box. Each faucet claim is its own transaction, so record
+each hash.
+
+## Step 18: open the pool to members' money
+
+Until now the pool has turned away anything to do with members' TIG. This
+step switches on **member funds** (`funds_enabled` in `service.json`). After
+it:
+
+- a member who signs in on the website sees the pool wallet's address to
+  deposit TIG to. A deposit sent from the member's own wallet is credited to
+  them once it's finalized, about half an hour later;
+- members can ask to withdraw. Nothing is sent until you approve it on the
+  operator page;
+- the operator page's **Prepare fee top-up** button works.
+
+New work stays off, so no benchmarks start yet. That's the next step.
+
+On mainnet this stage also includes the first **fee top-up**: sending TIG
+from the pool wallet to TIG to pay for submissions. Testnet's free 10 TIG
+credit from Step 16 already covers that, so skip it for now.
+
+In `/etc/innopool-v2-mainnet/service.json`, change the line
+`"funds_enabled": false,` to `"funds_enabled": true,`. The API reads
+`service.json` when it starts, so restart it:
+
+```sh
+pool-compose restart api
+```
+
+**Check.** Give it a few seconds to start, then:
+
+```sh
+curl -fsS http://127.0.0.1:18080/api/v2/capabilities | python3 -c '
+import json,sys; d=json.load(sys.stdin)
+print("funds_enabled:", d["funds_enabled"]); print("work_block_reason:", d["work_block_reason"])'
+```
+
+Expected:
+
+```
+funds_enabled: True
+work_block_reason: operator-pause
+```
+
+`operator-pause` is right: you paused new work in Step 14.
+
+Then in the browser, open your pool's main address and click **Connect
+wallet** with **your own** MetaMask account (not the pool wallet). Under
+**Member funds** you should see "Send TIG from your verified member wallet to
+the pool address below", your pool wallet's address, and "Network: Chain
+84532 · TIG contract: 0x3366…".
+
+To switch member funds off again, change the line back to `false` and
+restart the API.
+
+## Step 19: switch on submissions and new work
+
+This is the last switch before members can benchmark. It does two things:
+
+- lets the **coordinator** submit benchmarks to TIG in the pool's name
+  (`submissions_enabled`), with the TIG API key you put in `submission.env`
+  in Step 7, and start new benchmarks (`new_work_enabled`), both in
+  `coordinator.json`;
+- lets the API hand out work to members' workers (`work_enabled` in
+  `service.json`).
+
+Even with these on, the pool waits until you click **Resume new work** on
+the operator page: you paused it in Step 14. And after that, nothing happens
+until a member's worker asks for work. Only then does the pool reserve a
+benchmark and pay its submission fee from the fee balance (your free 10 TIG).
+
+Make these three changes:
+
+| File | Line now | Change it to |
+|---|---|---|
+| `/etc/innopool-v2-mainnet/service.json` | `"work_enabled": false,` | `"work_enabled": true,` |
+| `/etc/innopool-v2-mainnet/coordinator.json` | `"submissions_enabled": false,` | `"submissions_enabled": true,` |
+| | `"new_work_enabled": false,` | `"new_work_enabled": true,` |
+
+The API and the coordinator read their files when they start, so restart
+both:
+
+```sh
+pool-compose restart api coordinator
+```
+
+If one of them refuses to start, its log names what's missing. For example,
+the coordinator stops with "enabled submissions require POOL_V2_TIG_API_KEY"
+when `submission.env` (Step 7, Part 1) is missing or has no key in it.
+
+**Check.** Both are running, and the coordinator is going round its loop:
+
+```sh
+pool-compose ps api coordinator --format '{{.Service}}: {{.Status}}'
+pool-compose logs --no-log-prefix --tail 2 coordinator
+```
+
+Expected: both `Up`, then lines like
+
+```
+2026-11-19 15:38:25,275 INFO coordinator progress: {"submitted": null, "reserved": null, "reconciliation": {"completed": [], "held": []}}
+```
+
+`null` is right: no member has asked for work yet.
+
+Now open the operator page and click **Resume new work**. Then:
+
+```sh
+curl -fsS http://127.0.0.1:18080/api/v2/capabilities | python3 -c '
+import json,sys; d=json.load(sys.stdin)
+print("work_enabled:", d["work_enabled"]); print("work_block_reason:", d["work_block_reason"])'
+```
+
+Expected:
+
+```
+work_enabled: True
+work_block_reason: None
+```
+
+If `work_block_reason` names something else, that's what's holding work
+back: `operator-pause` (new work is still paused), `spending-cap-unset` or
+`spending-cap` (the Step 14 limit is missing or used up for now),
+`custody-reconciliation` (Wallet reconciliation on the operator page isn't
+Reconciled; for example, ETH that hasn't been recorded as in Step 17) or
+`protocol-fee-reconciliation` (the fee balance seen at TIG doesn't match the
+books, or the funding collector's last reading is more than two minutes old).
+
+**Pause new work** on the operator page stops new benchmarks at any time,
+without undoing any of this.
+
+## Looking after the stack
+
+The everyday commands, all run as root:
+
+| To | Run |
+|---|---|
+| See every service and its state | `pool-compose ps -a` |
+| Read a service's latest messages | `pool-compose logs --tail 50 api` (any service name) |
+| Follow its messages as they come | `pool-compose logs -f blocks` (stop with Ctrl-C) |
+| Restart one service, for example after changing its settings file | `pool-compose restart api` |
+| Stop the whole pool | `pool-compose stop` |
+| Start it again, in order | `pool-compose up -d` |
+| Write the settings files again after changing `/root/innopool-deploy.env` | `pool-compose setup`, then restart the services it changed |
+| Check every settings file and the certificate | `pool-compose setup --check` |
+
+A service you stop yourself stays stopped, even across a server restart,
+until you start it again. `pool-compose down` also removes the containers;
+that loses nothing, because everything that lasts is in your settings
+folders and the volumes, and `pool-compose up -d` makes new containers. The
+start heights in the settings file must stay as they are: the collectors
+refuse to start with different ones.
+
+> [!WARNING]
+> **The volumes hold the pool's records: the practice database and every
+> spool.** Docker Compose can't delete them, because you created them
+> yourself in Step 9, but Docker's own commands can:
+>
+> - `docker volume rm` with a `tigcomm-pool_…` name;
+> - Docker's clean-up commands for unused volumes, such as
+>   `docker volume prune --all` or `docker system prune --all --volumes`,
+>   at any moment the pool's containers have been removed (for example
+>   after `pool-compose down`).
+>
+> Never run any of these on the pool's server. Docker refuses to delete a
+> volume while a container, even a stopped one, still uses it. `docker volume
+> ls` lists the volumes. Volumes are not backups either: they are on the
+> same disk as everything else.
+
+## Step 20: upgrade to a new release
+
+A **release** is a pair of tags, one in the pool repository and one in the
+worker repository, naming two exact commits that were tested together.
+Upgrading means building the new release's images, pointing your settings
+file at the new release, running setup, and starting the stack again. Setup
+writes the new release manifest and points the settings files at the new
+release; the start runs the new release's migrations, permissions and
+website files on the way, like the first start. Nothing is deleted: the old
+images and release folder stay where they are, and a copy of your settings
+is kept, so going back is a few commands.
+
+The commands below use placeholders such as `<new pool tag>`; put in the
+new release's values.
+
+### Part 1: prepare (the running pool isn't touched)
+
+First choose the release to move to. Add these two lines, with the new tags,
+to `/root/innopool-upgrade.env` (a new file the rest of this step reads):
+
+```text
+NEW_POOL_TAG=<new pool tag>
+NEW_WORKER_TAG=<new worker tag>
+```
+
+Then download the new pool tag. The commands add two more lines to the same
+file: `OLD_COMMIT`, the release you run now (from
+`/root/innopool-deploy.env`), and `NEW_COMMIT`, the commit the new pool tag
+names:
+
+```sh
+chmod 0600 /root/innopool-upgrade.env
+. /root/innopool-deploy.env
+. /root/innopool-upgrade.env
+git -C /opt/innopool-v2-mainnet/src/pool fetch --quiet --tags origin
+echo "OLD_COMMIT=$POOL_COMMIT" >> /root/innopool-upgrade.env
+echo "NEW_COMMIT=$(git -C /opt/innopool-v2-mainnet/src/pool rev-list -n1 "$NEW_POOL_TAG")" >> /root/innopool-upgrade.env
+cat /root/innopool-upgrade.env
+```
+
+It prints the four lines of the file. `NEW_COMMIT` must match the commit
+published with the release; if it differs, stop and ask. (Setup checks the
+worker tag in Part 3.)
+
+Now unpack the new release and build its two images, as in Steps 4 and 6.
+The pool keeps running on the old ones meanwhile:
+
+```sh
+. /root/innopool-upgrade.env
+P=/opt/innopool-v2-mainnet/src/pool
+REL=/opt/innopool-v2-mainnet/releases/$NEW_COMMIT
+install -d -m 0755 "$REL"
+git -C $P archive "$NEW_POOL_TAG" | tar -x -C "$REL"
+git -C $P archive "$NEW_POOL_TAG" | docker build --build-arg POOL_COMMIT="$NEW_COMMIT" -t "tigcomm-pool:$NEW_COMMIT" -
+docker build --build-arg POOL_COMMIT="$NEW_COMMIT" -t "tigcomm-pool-testnet-db:$NEW_COMMIT" /opt/innopool-v2-mainnet/testnet-db   # testnet only
+docker run --rm "tigcomm-pool:$NEW_COMMIT" cat BUILD_COMMIT
+```
+
+The last line prints the new commit.
+
+**Does the new release change the database?** Check this before switching
+over, because it decides whether you can go back afterwards. The command
+lists the migrations the new release adds:
+
+```sh
+. /root/innopool-upgrade.env
+R=/opt/innopool-v2-mainnet/releases
+comm -13 <(ls $R/$OLD_COMMIT/pool_manager/pool_v2/migrations) <(ls $R/$NEW_COMMIT/pool_manager/pool_v2/migrations)
+```
+
+If it prints nothing, the new release adds no migrations, and
+[going back](#going-back) works at any time. If it prints file names, then
+once the stack has started on the new release, the database has tables the
+old release doesn't know, and the old release's `init` refuses to start the
+pool on it. So going back is only possible before Part 3.
+
+> [!NOTE]
+> **A database outside the stack (production).** On this testnet stack,
+> `db-grants` sets the permissions for new tables by itself. A production
+> database, for example one run by a provider such as Tiger Data, has no
+> `db-grants` job. If the check above prints file names, a new migration may
+> add a table that only the owner login can use, and the pool's programs are
+> refused access to it (`permission denied for table …`). Then, in Part 3,
+> start only `init` first (`pool-compose up -d init`), apply the new
+> release's `deploy/v2-mainnet/grant-runtime-observer-privileges.sql` to the
+> database as the owner, with your provider's tools, and only then run
+> `pool-compose up -d`. Applying the file again does no harm. A migration
+> that sets its own permissions, as migration 029 does, needs none of this.
+
+### Part 2: keep a copy of the current setup
+
+This copies your settings file, the whole settings folder and the stack's
+command into `/root/innopool-rollback-<old commit>/`, so going back puts
+every file back exactly as it is now:
+
+```sh
+. /root/innopool-upgrade.env
+B=/root/innopool-rollback-$OLD_COMMIT
+install -d -m 0700 $B
+cp -a /root/innopool-deploy.env /etc/innopool-v2-mainnet /usr/local/sbin/pool-compose $B/
+ls $B
+```
+
+It lists `innopool-deploy.env`, `innopool-v2-mainnet` and `pool-compose`.
+
+### Part 3: switch over
+
+First point your settings file at the new release. In
+`/root/innopool-deploy.env`, change these three lines, using the values in
+`/root/innopool-upgrade.env` (Part 1):
+
+| Line now | Change it to |
+|---|---|
+| `POOL_TAG=<old pool tag>` | `POOL_TAG=` followed by the new pool tag (`NEW_POOL_TAG`) |
+| `WORKER_TAG=<old worker tag>` | `WORKER_TAG=` followed by the new worker tag (`NEW_WORKER_TAG`) |
+| `POOL_COMMIT=<old commit>` | `POOL_COMMIT=` followed by the new commit (`NEW_COMMIT`) |
+
+`POOL_COMMIT` is what makes `pool-compose` use the new release's stack file
+and images. Then:
+
+1. install the new release's `pool-compose`;
+2. run setup: it builds the new release manifest from the new tags, points
+   `service.json` at the new release, and rewrites nginx's settings from the
+   new release's template. Your switches, operator token and certificate
+   stay as they are;
+3. run setup's check;
+4. start the stack. Docker Compose replaces every container with one from the
+   new images; `init` applies the new release's migrations, `db-grants` its
+   permissions, and `web-assets` adds its website files, keeping the old
+   ones. The pool is unavailable for the half-minute or so this takes.
+
+Each runs only if the one before it worked:
+
+```sh
+. /root/innopool-upgrade.env
+install -m 0700 /opt/innopool-v2-mainnet/releases/$NEW_COMMIT/deploy/compose/pool-compose /usr/local/sbin/pool-compose && \
+  pool-compose setup && pool-compose setup --check && pool-compose up -d
+```
+
+Setup prints `wrote` for each file that changed, for example
+`release-manifest.json` and `service.json`, and `unchanged` for the rest.
+If setup or its check stops, nothing has been restarted: the pool still runs
+the old release. Correct what it names and run the block again, or
+[go back](#going-back).
+
+**Check.** Every service is in the same state as in Step 10, the one-off
+jobs ran for the new release, and members' computers see the new release:
+
+```sh
+pool-compose ps -a --format '{{.Service}}: {{.Status}}' | sort -t: -k1,1
+pool-compose logs --no-log-prefix init db-grants web-assets
+curl -fsS http://127.0.0.1:18080/api/v2/capabilities | python3 -c 'import json,sys; print("pool_commit:", json.load(sys.stdin)["pool_commit"])'
+curl -fsS http://127.0.0.1:18080/api/v2/release | python3 -c '
+import json,sys; d=json.load(sys.stdin)
+print("pool:  ", d["pool"]["repository"], d["pool"]["tag"]); print("worker:", d["worker"]["repository"], d["worker"]["tag"])'
+```
+
+Expected: the same list of services as in Step 10, the jobs' lines (the
+website files say `already in place` if the release didn't change them),
+then the new commit and the new tags.
+
+Then the same check a member's installer does: download the installer from
+your pool's public address, as a member would from the Join page, and let it
+check the pool. It confirms the addresses, the release fingerprint and that
+the downloaded file is the one the manifest names:
+
+```sh
+. /root/innopool-deploy.env
+D=$(mktemp -d) && cd $D
+curl -fsS -o install_worker_v2.py https://$API_HOST/api/v2/install-worker
+python3 -c 'import importlib.util,sys; s=importlib.util.spec_from_file_location("i","install_worker_v2.py"); m=importlib.util.module_from_spec(s); s.loader.exec_module(m); print("installer accepts the pool:", m.release_from_pool(sys.argv[1])["worker"]["tag"])' https://$API_HOST
+cd; rm -rf $D
+```
+
+Expected: `installer accepts the pool:` followed by the new worker tag.
+
+Finally, open the operator page: block observation, Wallet reconciliation
+and Submission fee funding should look as they did before the upgrade.
+
+### Going back
+
+If something is wrong, this puts back the copies from Part 2 and starts the
+stack again on the old images, which are still on the server. The new
+release folder and images stay on disk; they do no harm. A switch you
+changed after Part 2 goes back to how it was then.
+
+**Only run this if the check in Part 1 printed nothing.** If it printed
+migration names, the old release's `init` would stop with `database has
+migrations unknown to this release`, and the rest of the pool waits for it,
+so the pool would stay down. Leave the new release running and ask before
+going further instead.
+
+```sh
+. /root/innopool-upgrade.env
+B=/root/innopool-rollback-$OLD_COMMIT
+cp -a $B/innopool-deploy.env /root/
+cp -a $B/pool-compose /usr/local/sbin/
+cp -a $B/innopool-v2-mainnet/. /etc/innopool-v2-mainnet/
+pool-compose up -d
+```
