@@ -47,7 +47,7 @@ def forward(config, value):
     value = request(value)
     upstream = Request(route(config, value['method']), data=json.dumps(value).encode(),
         headers={'Content-Type': 'application/json', 'Accept': 'application/json',
-                 'User-Agent': 'innopool-v2-readonly-rpc/1'})
+                 'User-Agent': 'openpool-readonly-rpc/1'})
     with urlopen(upstream, timeout=20) as response:
         data = response.read(MAX_RESPONSE + 1)
     if len(data) > MAX_RESPONSE:

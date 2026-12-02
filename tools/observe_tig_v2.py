@@ -23,7 +23,7 @@ from pool_manager.pool_v2.members import address
 from pool_manager.pool_v2.spool import Spool
 
 
-log = logging.getLogger("innopool-v2-observer")
+log = logging.getLogger("openpool-observer")
 
 
 def main(argv=None):

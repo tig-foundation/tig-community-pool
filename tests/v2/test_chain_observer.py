@@ -167,7 +167,7 @@ class ChainObserverTests(DatabaseCase):
         self.source.add(sender='0x'+'8'*40,amount=7*TIG,height=101)
         captured=self.capture()
         self.assertIsNone(captured['error'])
-        with tempfile.TemporaryDirectory(prefix='innopool-v2-custody-spool-') as directory:
+        with tempfile.TemporaryDirectory(prefix='openpool-custody-spool-') as directory:
             spool=Spool(directory)
             path=spool.save(captured,{'fixture':True})
             saved,_,_=spool.read(path)
@@ -347,7 +347,7 @@ class ChainObserverTests(DatabaseCase):
         captured=self.capture()
         spec=importlib.util.spec_from_file_location('custody_collector_fixture',Path(__file__).resolve().parents[2]/'tools/observe_custody_v2.py')
         module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
-        with tempfile.TemporaryDirectory(prefix='innopool-v2-custody-cli-') as directory:
+        with tempfile.TemporaryDirectory(prefix='openpool-custody-cli-') as directory:
             spool=Spool(directory);spool.save(captured,{'fixture':True})
             arguments=['--chain-id','8453','--token',TOKEN,'--custody',CUSTODY,'--confirmations','12',
                 '--start-height','100','--spool',directory,'--replay-only']
@@ -365,7 +365,7 @@ class ChainObserverTests(DatabaseCase):
         valid=self.capture()
         spec=importlib.util.spec_from_file_location('custody_collector_recovery',Path(__file__).resolve().parents[2]/'tools/observe_custody_v2.py')
         module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
-        with tempfile.TemporaryDirectory(prefix='innopool-v2-custody-recovery-') as directory:
+        with tempfile.TemporaryDirectory(prefix='openpool-custody-recovery-') as directory:
             spool=Spool(directory)
             spool.save(failed,{'fixture':True});spool.save(valid,{'fixture':True})
             arguments=['--chain-id','8453','--token',TOKEN,'--custody',CUSTODY,'--confirmations','12',

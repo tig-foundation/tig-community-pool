@@ -30,7 +30,7 @@ VERSION = re.compile(r"[0-9]+\.[0-9]+\.[0-9]+")
 # architecture index pulls the right platform on AMD64 and ARM64 members alike.
 ACCEPT = ", ".join(("application/vnd.oci.image.index.v1+json", "application/vnd.docker.distribution.manifest.list.v2+json",
                     "application/vnd.oci.image.manifest.v1+json", "application/vnd.docker.distribution.manifest.v2+json"))
-log = logging.getLogger("innopool-v2-runtime-images")
+log = logging.getLogger("openpool-runtime-images")
 
 
 class RegistryError(RuntimeError):
@@ -63,7 +63,7 @@ def resolve_digest(name, version, *, timeout=20, opener=urlopen):
     check_version(version)
     repository = f"{REPOSITORY}/{name}/runtime"
     token_request = Request(REGISTRY + "/token?scope=" + quote(f"repository:{repository}:pull", safe=":/"),
-                            headers={"Accept": "application/json", "User-Agent": "innopool-v2-runtime-images/2.0"})
+                            headers={"Accept": "application/json", "User-Agent": "openpool-runtime-images/2.0"})
     try:
         with opener(token_request, timeout=timeout) as response:
             token = json.loads(response.read(64 * 1024)).get("token")
@@ -74,7 +74,7 @@ def resolve_digest(name, version, *, timeout=20, opener=urlopen):
     if not isinstance(token, str) or not token:
         raise RegistryError("registry issued no anonymous pull token")
     request = Request(f"{REGISTRY}/v2/{repository}/manifests/{version}", method="HEAD",
-                      headers={"Authorization": "Bearer " + token, "Accept": ACCEPT, "User-Agent": "innopool-v2-runtime-images/2.0"})
+                      headers={"Authorization": "Bearer " + token, "Accept": ACCEPT, "User-Agent": "openpool-runtime-images/2.0"})
     try:
         with opener(request, timeout=timeout) as response:
             digest = response.headers.get("Docker-Content-Digest", "")

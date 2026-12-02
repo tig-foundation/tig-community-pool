@@ -38,6 +38,8 @@ MAX_MANIFEST = 4 * 1024**2
 MAX_MANIFESTS = 10000
 MAX_FILES = 100000
 MAX_RAW = 64 * 1024**2
+# The old name stays on purpose: it is stamped into every evidence backup,
+# and backups written by earlier releases must stay readable.
 FORMAT = 'innopool-pending-evidence-v1'
 
 

@@ -62,7 +62,7 @@ def main(argv=None):
         binary_hosts=config.get('binary_hosts'),max_age=config.get('max_block_age',120),artifact_origin=config.get('public_origin'),
         binary_reuse_seconds=reuse,reference_max_age=reference_age,precommit_interval=interval,runtime_images=images)
     logging.basicConfig(level=logging.INFO,format='%(asctime)s %(levelname)s %(message)s')
-    log=logging.getLogger('innopool-v2-coordinator')
+    log=logging.getLogger('openpool-coordinator')
     stop=threading.Event()
     for number in (signal.SIGINT,signal.SIGTERM):signal.signal(number,lambda *_:stop.set())
     while not stop.is_set():

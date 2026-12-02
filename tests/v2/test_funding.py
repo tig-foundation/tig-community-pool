@@ -256,7 +256,7 @@ class FundingTests(DatabaseCase):
         data=funding_capture(30*TIG,protocol_topup(tx_hash))
         spec=importlib.util.spec_from_file_location('funding_collector_fixture',Path(__file__).resolve().parents[2]/'tools/observe_funding_v2.py')
         module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
-        with tempfile.TemporaryDirectory(prefix='innopool-v2-funding-cli-') as directory:
+        with tempfile.TemporaryDirectory(prefix='openpool-funding-cli-') as directory:
             spool=Spool(directory);spool.save(data,{'fixture':True})
             original=funding.record
             attempts=[]
@@ -267,7 +267,7 @@ class FundingTests(DatabaseCase):
             with patch.dict(os.environ,{'POOL_V2_DATABASE_DSN':self.db.dsn}),patch.object(module.signal,'signal'),\
                     patch.object(module.funding,'capture',return_value=data),patch.object(module,'PublicTigClient'),\
                     patch.object(module.funding,'record',side_effect=outage),patch.object(module.logging,'basicConfig'),\
-                    self.assertLogs('innopool-v2-funding',level='WARNING'):
+                    self.assertLogs('openpool-funding',level='WARNING'):
                 self.assertEqual(module.main(['--player-id',CUSTODY,'--spool',directory,'--once']),0)
             self.assertEqual(spool.pending(),[])
             self.assertGreaterEqual(len(attempts),3)

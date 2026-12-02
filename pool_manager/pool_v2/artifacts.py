@@ -35,7 +35,7 @@ class ArtifactRedirect(HTTPRedirectHandler):
         check_url(newurl,self.allowed_hosts)
         # Only public artifact GETs use this handler. Never forward credentials
         # or other headers through redirects, including to a permitted host.
-        return Request(newurl,headers={"User-Agent":"innopool-v2-artifact/2.0"},method="GET")
+        return Request(newurl,headers={"User-Agent":"openpool-artifact/2.0"},method="GET")
 
 
 def read_archive(database,digest):

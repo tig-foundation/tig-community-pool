@@ -46,11 +46,11 @@ class PublicTigClient:
             # TIG's public edge caches this mutable endpoint for 15 seconds,
             # even with Cache-Control: no-cache. Distinct reads must reach the
             # current head, especially the two sides of a capture bracket.
-            params["_innopool_read"] = uuid.uuid4().hex
+            params["_openpool_read"] = uuid.uuid4().hex
         url = self.base_url + path + ("?" + urlencode(params) if params else "")
         request = Request(url, headers={
             "Accept": "application/json", "Accept-Encoding": "identity",
-            "Cache-Control": "no-cache", "User-Agent": "innopool-v2-readonly-probe/0.1",
+            "Cache-Control": "no-cache", "User-Agent": "openpool-readonly-probe/0.1",
         })
         started_at = datetime.now(timezone.utc).isoformat()
         started = time.monotonic()

@@ -44,7 +44,7 @@ class DashboardBrowserTests(DatabaseCase):
         _,self.external_deposit,self.external_hash=chain_fixture(sender='0x'+'8'*40,amount=9*TIG)
         deposits.receive(self.db,self.external_deposit.transfer(self.external_hash,2))
         _,self.extra_native,self.native_hash=payment_fixture(sender='0x'+'7'*40,to=CUSTODY,value=100,nonce=2)
-        self.certificate=tempfile.TemporaryDirectory(prefix='innopool-v2-browser-')
+        self.certificate=tempfile.TemporaryDirectory(prefix='openpool-browser-')
         self.addCleanup(self.certificate.cleanup)
         cert,key=(str(Path(self.certificate.name)/name) for name in ('cert.pem','key.pem'))
         subprocess.run(['openssl','req','-x509','-newkey','rsa:2048','-nodes','-days','1',

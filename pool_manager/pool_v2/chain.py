@@ -161,7 +161,7 @@ class Rpc:
         if method not in self.METHODS:
             raise FundsError("RPC method is not read-only/allowed")
         body = json.dumps({"jsonrpc": "2.0", "id": 1, "method": method, "params": params}).encode()
-        request = Request(self.url, data=body, headers={"Content-Type": "application/json", "User-Agent": "innopool-v2-readonly-probe/0.1"})
+        request = Request(self.url, data=body, headers={"Content-Type": "application/json", "User-Agent": "openpool-readonly-probe/0.1"})
         delay = self.interval_seconds - (time.monotonic() - self._last_request)
         if delay > 0:
             time.sleep(delay)

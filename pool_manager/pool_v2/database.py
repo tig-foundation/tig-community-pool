@@ -22,7 +22,7 @@ class Database:
 
     @contextmanager
     def transaction(self):
-        connection = psycopg2.connect(self.dsn, application_name="innopool-v2", connect_timeout=5)
+        connection = psycopg2.connect(self.dsn, application_name="openpool", connect_timeout=5)
         try:
             with connection:
                 with connection.cursor(cursor_factory=RealDictCursor) as cursor:
@@ -62,6 +62,9 @@ class Database:
 
 def lock(cursor, key):
     """Transaction-scoped deterministic advisory lock, independent of processes."""
+    # The old name stays on purpose: a different prefix gives every lock a
+    # different number, and old and new programs running side by side during
+    # an upgrade must still see each other's locks.
     digest = hashlib.sha256(("innopool-v2:" + key).encode()).digest()
     cursor.execute("SELECT pg_advisory_xact_lock(%s)",
                    (int.from_bytes(digest[:8], "big", signed=True),))

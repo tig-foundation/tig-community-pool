@@ -72,7 +72,7 @@ class Problem(Exception):
 
 
 def fetch(url):
-    request = urllib.request.Request(url, headers={'User-Agent': 'tigcomm-pool-setup'})
+    request = urllib.request.Request(url, headers={'User-Agent': 'openpool-setup'})
     with urllib.request.urlopen(request, timeout=30) as response:
         return response.read()
 

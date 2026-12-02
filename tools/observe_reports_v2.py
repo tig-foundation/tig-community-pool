@@ -21,7 +21,7 @@ from pool_manager.pool_v2.observation import PublicTigClient
 from pool_manager.pool_v2.spool import Spool
 
 
-log = logging.getLogger("innopool-v2-reports")
+log = logging.getLogger("openpool-reports")
 
 
 def main(argv=None):

@@ -33,7 +33,7 @@ def main(argv=None):
     stop=threading.Event()
     for name in (signal.SIGINT,signal.SIGTERM):signal.signal(name,lambda *_:stop.set())
     logging.basicConfig(level=logging.INFO,format='%(asctime)s %(levelname)s %(message)s')
-    logger=logging.getLogger('innopool-v2-funding')
+    logger=logging.getLogger('openpool-funding')
     def record_pending():
         complete=True
         for path in spool.pending():

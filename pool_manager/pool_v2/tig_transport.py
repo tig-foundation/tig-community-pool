@@ -40,7 +40,7 @@ class TigSubmissionClient:
             raise FundsError("serialized submission differs from its durable digest")
         request = Request(self.origin+PATHS[kind], data=encoded, method="POST", headers={
             "Content-Type": "application/json", "Accept": "application/json",
-            "X-Api-Key": self._key, "User-Agent": "innopool-v2-submitter/2.0"})
+            "X-Api-Key": self._key, "User-Agent": "openpool-submitter/2.0"})
         try:
             response = self.opener.open(request, timeout=self.timeout)
         except HTTPError as error:

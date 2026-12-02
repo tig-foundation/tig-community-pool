@@ -19,7 +19,7 @@ from .reconciliation import reconcile_block,reconcile_pending
 
 def download_archive(url, *, allowed_hosts):
     check_url(url,allowed_hosts)
-    with build_opener(ArtifactRedirect(allowed_hosts)).open(Request(url,headers={"User-Agent":"innopool-v2-artifact/2.0"}),timeout=30) as response:
+    with build_opener(ArtifactRedirect(allowed_hosts)).open(Request(url,headers={"User-Agent":"openpool-artifact/2.0"}),timeout=30) as response:
         archive=response.read(64*1024*1024+1)
     if not archive or len(archive)>64*1024*1024:
         raise ProtocolDataError("algorithm archive exceeds the configured limit")

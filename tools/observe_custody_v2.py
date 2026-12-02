@@ -47,7 +47,7 @@ def main(argv=None):
     stop=threading.Event()
     for name in (signal.SIGINT,signal.SIGTERM):signal.signal(name,lambda *_:stop.set())
     logging.basicConfig(level=logging.INFO,format='%(asctime)s %(levelname)s %(message)s')
-    logger=logging.getLogger('innopool-v2-custody')
+    logger=logging.getLogger('openpool-custody')
     def drain():
         pending=[]
         complete=True

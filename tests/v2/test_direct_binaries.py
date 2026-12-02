@@ -28,7 +28,7 @@ class PublicArtifactTests(unittest.TestCase):
         original = Request('https://mainnet-api.tig.foundation/get-binary-blob', headers={
             'Authorization': 'Bearer fixture-secret', 'Cookie': 'fixture-cookie'})
         redirected = ArtifactRedirect(DEFAULT_HOSTS).redirect_request(original, None, 302, 'found', {}, MEDIA)
-        self.assertEqual(dict(redirected.header_items()), {'User-agent': 'innopool-v2-artifact/2.0'})
+        self.assertEqual(dict(redirected.header_items()), {'User-agent': 'openpool-artifact/2.0'})
         for url in (
             MEDIA.replace('https:', 'http:'),
             MEDIA.replace('media.githubusercontent.com', 'attacker.example'),
