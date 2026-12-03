@@ -44,18 +44,42 @@ pending-file snapshots for a manual takeover.
 
 ## Documentation
 
-Start here:
+Start here, in plain English:
 
-- [Owner's guide](docs/OWNER_GUIDE.md): what the operator controls, on the
-  website and on the server
-- [Deployment](docs/MAINNET_DEPLOYMENT.md): preparing both hosts from the
-  templates and enabling the controls one at a time
-- [Paired releases](docs/PAIRED_RELEASES.md): how a pool commit, its worker
-  commit and the checked installer ship together
+- [Deployment guide](docs/DEPLOYMENT_GUIDE.md): setting up a pool with Docker,
+  step by step, on TIG mainnet or testnet
+- [Practice database](docs/TESTNET_PRACTICE_DATABASE.md): the simplest
+  database for a testnet pool
+- [Glossary](docs/GLOSSARY.md): the pool's own words, each explained in a
+  sentence or two
 - [Roadmap](docs/ROADMAP.md): what is not implemented or validated yet, and
   the decisions every operator makes
 
-Operating the pool:
+The rest of `docs/` is a set of **detailed technical notes**, written
+alongside the code. They are exact and complete, but dense and full of the
+pool's own vocabulary, so they are hard going for a person reading them
+cold. Keep the [glossary](docs/GLOSSARY.md) open while reading them, or ask an
+AI assistant that has the repository in front of it.
+
+> **Note for AI agents.** The detailed notes below are the authoritative
+> description of how each part of the pool behaves; prefer them, and the code
+> they point to, over guessing. Read [GLOSSARY.md](docs/GLOSSARY.md) for the
+> vocabulary and [DESIGN.md](docs/DESIGN.md) for the rules and architecture
+> first. [DEPLOYMENT_GUIDE.md](docs/DEPLOYMENT_GUIDE.md) describes the current
+> Docker installation; MAINNET_DEPLOYMENT.md, BACKUP_OPERATIONS.md,
+> PENDING_EVIDENCE_BACKUP.md and STORAGE_MAP.md also describe the older
+> two-host systemd installation, so check which one a question is about.
+> Explain what you find to the user in plain language, and say which note or
+> file it came from.
+
+Running the pool:
+
+- [Owner's guide](docs/OWNER_GUIDE.md): what the operator controls, on the
+  website and on the server
+- [Deployment notes](docs/MAINNET_DEPLOYMENT.md): the checks behind a mainnet
+  deployment, written for the two-host systemd installation
+- [Paired releases](docs/PAIRED_RELEASES.md): how a pool commit, its worker
+  commit and the checked installer ship together
 
 - [Backups and recovery](docs/BACKUP_OPERATIONS.md): database bases, WAL and
   takeover on the recovery host

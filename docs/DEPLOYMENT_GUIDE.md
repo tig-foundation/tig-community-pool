@@ -11,6 +11,10 @@ says so with **On testnet** and **On mainnet**. If you haven't run a pool
 before, set one up on testnet first: it costs nothing, and every mistake is
 free.
 
+The pool has a vocabulary of its own (collateral, spending cap, custody,
+settlement and so on). The [glossary](GLOSSARY.md) explains each word in a
+sentence or two.
+
 The guide has two stages:
 
 1. **Prepare** (Steps 1–8). Install Docker, build the pool's image, write
@@ -204,14 +208,24 @@ that uses it.
 | What | Minimum | Why |
 |---|---|---|
 | Operating system | Ubuntu 24.04 or 26.04 | Both are long-term support (LTS) versions, which get security updates for years. This guide was tested on 24.04 |
-| Processor | 2 cores, `x86_64` or `aarch64` | The database alone is allowed up to 2 cores |
-| Memory | 4 GiB | The database is allowed up to 2 GiB, and the pool's other programs need room too |
+| Processor | 2 cores, `x86_64` or `aarch64` | The pool's programs share 1.5 cores; on testnet, the practice database is allowed up to 2 more |
+| Memory | 4 GiB | The pool's programs share 2 GiB; on testnet, the practice database is allowed up to 2 GiB more |
 | Free disk space | 50 GB | The pool keeps a record of every TIG block it sees, and that record grows over time. The images take about 1 GB |
 | Access | An SSH login that can become root with `sudo -i` | Every command in this guide runs as root |
 
 Use a server that doesn't already run nginx or anything else on ports 80 and
 443, such as a pool installed without Docker: the pool's nginx container
-needs both.
+needs both. Don't run members' worker programs on the pool's server either:
+benchmarks belong on members' own machines, and the pool's limits only cover
+the pool's own programs.
+
+**On mainnet, plan for much more disk.** The pool keeps a copy of everything
+it reads from TIG and Base, and the database grows with every block. One
+mainnet pool, before the pool switched to its leaner record format, measured
+about 26 GB of database and 21 GB of saved blocks, and its backups on a second
+server took about 88 GB. The leaner format writes much less, but the only
+reliable figure is your own: watch how fast the disk fills in the first weeks
+and size the disks from that.
 
 ## What a production pool needs beyond this guide
 
@@ -288,7 +302,9 @@ Only pick the names now.
 things at once: it holds members' deposits (the **custody** wallet), and it
 is the pool's identity at TIG (the **benchmarker**) that submits all
 benchmarks. Create a brand-new one for this pool. Don't reuse an account that
-already has history.
+already has history, and don't reuse your testnet pool's wallet for a mainnet
+pool: the same address exists on both networks, but each pool's records
+start from that wallet's own empty history.
 
 In MetaMask (Browser):
 
@@ -697,6 +713,13 @@ and the certificate key), and it keeps everything you change yourself later,
 such as the on/off switches. It only writes the values it owns: your
 addresses, the wallet, the network, the release and the file locations.
 
+**Keep the secrets secret.** `/etc/openpool/` now holds everything that
+controls the pool: the database login, the operator token, the TIG API key
+and the certificate's key. Never copy them from another pool, never paste
+these files into a chat, an email or a support request, and keep a safe copy
+of them somewhere other than this server (see
+[What a production pool needs beyond this guide](#what-a-production-pool-needs-beyond-this-guide)).
+
 ```sh
 pool-compose setup
 ```
@@ -984,6 +1007,12 @@ older ones, so any TIG block made between working out its start height and
 the collector starting would be missing for good. The pool counts a missing
 block as one where nobody earned anything; more than 10 in a round raise a
 warning, and more than 50 hold the round back for review.
+
+**On mainnet, start in good time.** The pool can only settle a reward round
+completely if it watched that round from its first block. So the round that
+is already under way when the pool starts can't be settled properly. Start
+the pool before the round in which you want to open it to members, and keep
+new work paused (Step 12) until that round has begun.
 
 **First, say that this is the pool's first start.** The `init` job refuses
 to set up an empty database unless you say so. On an established pool, an
@@ -1575,6 +1604,12 @@ it:
 
 New work stays off, so no benchmarks start yet. That's the next step.
 
+**On mainnet, first restart the server once.** Before opening the pool to
+real money, reboot the server while new work is still paused, and run
+Step 9's check again: every service should come back by itself, on the same
+release, still paused. A pool that only works until its first reboot is
+better found out now.
+
 In `/etc/openpool/service.json`, change the line
 `"funds_enabled": false,` to `"funds_enabled": true,`. The API reads
 `service.json` when it starts, so restart it:
@@ -1729,6 +1764,12 @@ books, or the funding collector's last reading is more than two minutes old).
 
 **Pause new work** on the operator page stops new benchmarks at any time,
 without undoing any of this.
+
+**On mainnet, start small.** Open the pool to a few members you know first,
+and watch one complete cycle of real money before inviting more: a deposit,
+benchmarks submitted and rewarded, the round settled, and a withdrawal paid
+out. Some of these steps are still done by hand, for example claiming TIG's
+rewards and recording them; the [roadmap](ROADMAP.md) lists them.
 
 ## Looking after the stack
 
