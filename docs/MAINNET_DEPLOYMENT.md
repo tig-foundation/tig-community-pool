@@ -220,7 +220,7 @@ sustained storage and funded takeover are listed in [the roadmap](ROADMAP.md).
   pending send ambiguity and backup age. Monitor from another host too;
   alerts must be arranged with an explicitly chosen destination.
   The primary's five-minute check is `tools/health_check.py`,
-  installed as `operations/mainnet_health_check.py`. It judges block history
+  installed as `operations/health_check.py`. It judges block history
   by the configured missing-block tolerance: held rounds, a current round
   already over the limit and unresolved conflicting heights are issues;
   tolerated and waived gaps are recorded only. Release activations must not

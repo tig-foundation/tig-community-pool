@@ -127,7 +127,7 @@ Install into an isolated environment:
 ```sh
 python3 -m venv .venv
 .venv/bin/pip install -r tests/requirements.txt
-OPENPOOL_TEST_DSN='host=127.0.0.1 port=5432 user=postgres dbname=community_pool_test' \
+OPENPOOL_TEST_DSN='host=127.0.0.1 port=5432 user=postgres dbname=openpool_test' \
   .venv/bin/python -m unittest discover -s tests -v
 ```
 

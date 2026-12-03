@@ -1,5 +1,5 @@
 [Unit]
-Description=Community Pool mainnet funding
+Description=openpool funding
 After=network-online.target
 Wants=network-online.target
 

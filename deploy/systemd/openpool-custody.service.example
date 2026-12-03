@@ -1,5 +1,5 @@
 [Unit]
-Description=Community Pool mainnet custody
+Description=openpool custody
 After=network-online.target
 Wants=network-online.target
 

@@ -1,5 +1,5 @@
 #!/bin/sh
-# The Community Pool stack's command. Install it as /usr/local/sbin/pool-compose
+# The openpool stack's command. Install it as /usr/local/sbin/pool-compose
 # and run it as root.
 #
 #   pool-compose setup            write the settings files from the deploy settings

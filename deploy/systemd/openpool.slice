@@ -1,5 +1,5 @@
 [Unit]
-Description=Community Pool mainnet application resource budget
+Description=openpool application resource budget
 
 [Slice]
 CPUAccounting=yes

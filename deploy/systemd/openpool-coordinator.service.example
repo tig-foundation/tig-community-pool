@@ -1,5 +1,5 @@
 [Unit]
-Description=Community Pool mainnet coordinator
+Description=openpool coordinator
 After=network-online.target
 Wants=network-online.target
 

@@ -1,5 +1,5 @@
 [Unit]
-Description=Community Pool mainnet blocks
+Description=openpool blocks
 After=network-online.target
 Wants=network-online.target
 

@@ -1,5 +1,5 @@
 [Unit]
-Description=Daily verified primary database backup in Germany
+Description=Daily verified primary database backup on the recovery host
 [Timer]
 OnCalendar=*-*-* 03:10:00 UTC
 RandomizedDelaySec=300

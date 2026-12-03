@@ -1,6 +1,6 @@
-"""Local health record and disk guard for a mainnet host; no external notifications.
+"""Local health record and disk guard for the primary host; no external notifications.
 
-Installed as /opt/openpool/operations/mainnet_health_check.py and run by
+Installed as /opt/openpool/operations/health_check.py and run by
 openpool-health.service every five minutes. Block history is judged by
 the deployed missing-block tolerance: rounds held because their missing blocks
 exceed the policy, a current round that already exceeds it, and unresolved

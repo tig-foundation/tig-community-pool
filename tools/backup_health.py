@@ -151,7 +151,7 @@ def backup_health(role):
         if status.returncode or status.stdout.strip() != 'success':
             issues.append(name + ' last run failed; inspect its protected service journal')
     if role == 'primary':
-        # The restricted pull carries this non-secret record to Germany. Publish
+        # The restricted pull carries this non-secret record to the recovery host. Publish
         # only after every check, including failed recent timer executions.
         path = Path('/var/lib/openpool-backups/continuous-health.json')
         atomic_json(path, result)

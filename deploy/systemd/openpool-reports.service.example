@@ -1,5 +1,5 @@
 [Unit]
-Description=Community Pool mainnet reports
+Description=openpool reports
 After=network-online.target
 Wants=network-online.target
 

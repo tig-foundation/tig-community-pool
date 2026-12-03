@@ -1,4 +1,4 @@
-# The Community Pool's own programs, as a docker compose stack.
+# openpool's own programs, as a docker compose stack.
 #
 # The database is not part of this file. On mainnet it is the operator's own
 # PostgreSQL, reached through the DSNs in the settings files. A testnet

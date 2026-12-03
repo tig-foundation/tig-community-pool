@@ -1,5 +1,5 @@
 [Unit]
-Description=Community Pool mainnet api
+Description=openpool api
 After=network-online.target
 Wants=network-online.target
 

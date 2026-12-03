@@ -1,5 +1,5 @@
 [Unit]
-Description=Community Pool evidence retention under the recorded policy
+Description=openpool evidence retention under the recorded policy
 After=openpool-db.service
 Requires=openpool-db.service
 [Service]
