@@ -6,16 +6,18 @@ notes in `docs/` say exactly how each part behaves; this page is for getting
 the idea.
 
 Words are grouped by theme. Within a theme, related words sit together.
+TIG's own terms (blocks, rounds, challenges, algorithms, benchmarks, nonces,
+precommits, proofs, top-ups and so on) are assumed known and aren't repeated
+here.
 
 ## Words with more than one meaning
 
 | Word | Meanings |
 |---|---|
-| **Nonce** | (1) One attempt inside a TIG benchmark (see [TIG's words](#tigs-words-as-the-pool-uses-them)). (2) A wallet's transaction number (see [Payments](#payments)). |
+| **Nonce** | (1) TIG's nonce, one attempt inside a benchmark. (2) A wallet's transaction number (see [Payments](#payments)). |
 | **Release** | (1) A tested version of the software. (2) Giving held collateral back early. (3) Freeing a work slot. |
 | **Worker** | (1) The program a member installs to do pool work. (2) The pool's own background programs. |
 | **Hold / held** | (1) Collateral locked for one benchmark. (2) A round or a piece of work kept waiting until there is enough evidence. |
-| **Active** | (1) A benchmark TIG has accepted and that now counts. (2) The challenges, algorithms and tracks that TIG currently uses. |
 | **Owner / operator** | The same person: the one who runs the pool. The screens say "operator". |
 
 ## People and roles
@@ -28,9 +30,8 @@ Words are grouped by theme. Within a theme, related words sit together.
 - **Server maintainer.** Whoever looks after the server and applies the
   operator's decisions to its settings. Often the same person as the
   operator.
-- **Player** (also "benchmarker"). Any account taking part in TIG. The whole
-  pool is one player: every member's work is submitted under the pool's
-  single TIG account.
+- **The pool's TIG account.** The whole pool is one player at TIG: every
+  member's work is submitted under the pool's single account.
 - **Pool wallet** (also "custody wallet"). The one wallet that holds
   everyone's money and is also the pool's identity at TIG. Only the operator
   can send from it, by hand, in MetaMask; the software never signs anything.
@@ -55,67 +56,6 @@ Words are grouped by theme. Within a theme, related words sit together.
   and the worker download.
 - **Drain.** Letting a running worker finish what it has started and then
   stop, so that it can be updated safely.
-
-## TIG's words, as the pool uses them
-
-- **Block** (also "height"). TIG's regular update, normally one a minute. A
-  block's height is its number. The pool counts everything block by block.
-- **Round.** A period of about 10,000 blocks, roughly a week. Rewards,
-  collateral and settlement are all organised by round.
-- **Challenge.** A type of problem TIG sets, for CPUs or GPUs. The pool
-  offers every challenge that is active and has an official runtime image.
-- **Track.** A variant of a challenge, such as a problem size, with its own
-  rankings. The pool supplies settings for every track and TIG picks which
-  one a benchmark gets.
-- **Algorithm.** A solver for a challenge. The pool picks the most widely
-  used one that it can run.
-- **Hyperparameters.** Tuning settings for an algorithm. The pool copies them
-  from the best-performing example on the network, or uses the algorithm's
-  defaults.
-- **Benchmark.** One unit of TIG work: running one algorithm on one challenge
-  many times. It's what a member receives and is paid for.
-- **Nonce.** One attempt within a benchmark. A master can share a
-  benchmark's nonces among several machines.
-- **Bundle.** A group of a benchmark's nonces. TIG ranks bundles, and the
-  ones that rank well earn rewards.
-- **Fuel.** An upper limit on how much computing each attempt may use.
-- **OPoW.** TIG's ranking of players and their bundles, which decides who
-  earns rewards.
-- **Adoption.** How widely an algorithm is used across TIG. The pool picks the
-  algorithm with the most.
-- **Qualifier.** A bundle that ranks high enough to earn rewards at a given
-  block. The pool's qualifiers are what members' credit is counted from.
-- **Cutoff.** The rank a bundle must reach to qualify. Bundles tied exactly
-  at the cutoff share the remaining places equally.
-- **Precommit.** The first of three messages to TIG for a benchmark. It
-  announces the benchmark and pays its submission fee.
-- **Results.** The second message: one fingerprint covering every nonce's
-  output, plus each nonce's quality.
-- **Sampled nonces** and **proofs.** TIG picks a few nonces to spot-check, and
-  the third message proves those nonces' outputs belong to the results.
-- **Activation** (a benchmark becoming "active"). TIG accepting a finished
-  benchmark as genuine. Only active benchmarks can qualify.
-- **Lifetime.** The number of blocks (about 120) a benchmark has to be
-  finished and activated. After that it **expires**.
-- **Verification failure.** TIG checked a benchmark's proofs and they were
-  wrong.
-- **Report.** Anyone's public claim that a nonce's result can't be
-  reproduced.
-- **Arbitration.** TIG's ruling on a report. An **upheld** report means the
-  result really couldn't be reproduced, and the member loses that benchmark's
-  collateral.
-- **Fee balance** (also "submission balance", "fee credit"). The prepaid TIG
-  that TIG keeps for the pool's account and takes submission fees from.
-- **Top-up.** Paying TIG to refill the fee balance. The TIG is burned in
-  exchange for fee credit; it isn't a deposit anyone gets back.
-- **Runtime version** and **runtime image.** TIG publishes an official program
-  image for each challenge, in numbered versions. The pool's release names one
-  runtime version, and members run exactly those images.
-- **Compute type.** TIG's name for a class of hardware (for example a
-  particular kind of CPU). A member's machines must match the compute type of
-  their offer.
-- **TokenLocker.** TIG's reward contract. Rewards are claimed, unlocked, wait
-  28 days, and only then reach the pool wallet.
 
 ## Getting work
 

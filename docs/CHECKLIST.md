@@ -27,9 +27,6 @@ about the deployment and the documentation.
       deleting them
 - [ ] Check the guide's mainnet launch-round advice (Step 9) against
       ROUND_SETTLEMENT.md and the pool's behaviour
-- [ ] Glossary: confirm the few definitions the detailed notes don't spell
-      out (track, bundle, fuel, OPoW, adoption), which use TIG's general
-      meaning
 
 ## Contradictions found in the detailed notes
 
