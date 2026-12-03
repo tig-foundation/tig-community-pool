@@ -49,6 +49,56 @@ one of the notes corrected:
 - [ ] STORAGE_MAP.md says "other members' feeds" where it means other TIG
       players
 
+## Operator actions without a button
+
+Found by comparing the operator API and the operator page with the code.
+**The first group blocks round settlement and normal collateral return**, so
+it matters before members earn real rewards.
+
+Exist only as code (no API route, button or command; only the tests call
+them). The **Credit this round** and **Finalize** buttons both refuse to work
+until the round has a seal:
+
+- [ ] Fix the round's report evidence ("scope" and "seal")
+- [ ] Record a round's earnings, and any charge TIG withheld
+- [ ] Match a reward receipt in the pool wallet to its round
+- [ ] Reimburse a charge TIG withheld, from operator money
+- [ ] Corrections to the books after unexpected wallet movements (today
+      written as audited manual entries)
+- [ ] Decide whether the operator needs a per-member suspend or ban (it
+      doesn't exist at all)
+
+In the API but without a button:
+
+- [ ] Return collateral for work that was never handed over
+- [ ] Recover a sponsored (relayed) payment
+- [ ] Show the testnet pilot's status
+
+Server commands only, which could become buttons or stay commands (decide
+which):
+
+- [ ] Change the missing-block tolerance (`set_missing_block_policy`)
+- [ ] The one-time prelaunch waiver (`waive_prelaunch_gap`)
+- [ ] Resolve an ordering conflict (`resolve_ordering_conflict`)
+- [ ] Catch up on saved reports (`replay_reports`)
+
+Settings only changed by editing files on the server and restarting:
+
+- [ ] Decide which (main switches, operator income wallet and reserve, fuel
+      override) should get a safer way to change them
+
+## To decide
+
+- [ ] Show members their expected reward per round before it arrives (the
+      design notes ask for it; the member page shows "—" until settlement)
+- [ ] How long to keep raw block evidence on mainnet: it's deleted after 4
+      rounds at the latest, but a round is only settled around round X+6
+      once TIG's 28-day wait is over, so the raw blocks may be gone by then
+      (credit records are permanent, so settlement itself isn't affected)
+- [ ] Docs: the X+2 rule never holds up reward settlement (rewards arrive
+      around X+6); it matters for collateral. Make sure no note suggests
+      otherwise
+
 ## Backups and recovery (a separate section of the guide, later)
 
 - [ ] Backups off the server, and a second server that can take over
