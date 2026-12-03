@@ -376,10 +376,15 @@ def main(argv=None):
     parser.add_argument('--settings', type=Path, required=True, help='the deploy settings file')
     parser.add_argument('--folder', type=Path, required=True, help='the settings folder to write into')
     parser.add_argument('--check', action='store_true', help='change nothing; report what is missing or wrong')
+    # What pool-compose found on the server itself (Docker, systemd), which this
+    # container cannot see, so the check reports everything in one list.
+    parser.add_argument('--host-problem', action='append', default=[], help=argparse.SUPPRESS)
+    parser.add_argument('--host-note', action='append', default=[], help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
     os.umask(0o077)
     if args.check:
         problems, notes = check(args.settings, args.folder)
+        problems, notes = args.host_problem + problems, args.host_note + notes
         for line in notes:
             print('note:    ' + line)
         for line in problems:

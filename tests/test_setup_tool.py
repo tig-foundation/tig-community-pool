@@ -1,5 +1,6 @@
 import hashlib
 import importlib.util
+import io
 import json
 from pathlib import Path
 import subprocess
@@ -199,6 +200,23 @@ class SetupToolTests(unittest.TestCase):
         service['chain_id'] = 8453
         (self.folder / 'service.json').write_text(json.dumps(service))
         self.assertEqual(self.tool.check(self.settings, self.folder)[0], ['service.json is not set for testnet: run setup'])
+
+    def test_check_counts_what_pool_compose_found_on_the_server(self):
+        self.run_setup()
+        self.certify()
+
+        def check(*extra):
+            with patch('sys.stdout', new_callable=io.StringIO) as output:
+                status = self.tool.main(['--settings', str(self.settings), '--folder', str(self.folder), '--check', *extra])
+            return status, output.getvalue()
+
+        self.assertEqual(check(), (0, 'note:    submission.env is missing: the coordinator can run, but submissions '
+                                      'stay off until it holds the TIG API key\neverything is in place\n'))
+        status, output = check('--host-problem', 'Docker does not use systemd', '--host-note', 'the slice is installed at start')
+        self.assertEqual(status, 1)
+        self.assertEqual(output.splitlines()[0], 'note:    the slice is installed at start')
+        self.assertIn('PROBLEM: Docker does not use systemd', output)
+        self.assertTrue(output.endswith('1 problem(s) to fix before starting\n'))
 
 
 if __name__ == '__main__':

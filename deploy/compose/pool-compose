@@ -14,9 +14,53 @@ set -eu
 SETTINGS=/root/openpool-deploy.env
 . "$SETTINGS"
 CONFIG=${POOL_CONFIG_DIR:-/etc/openpool}
+RELEASE=/opt/openpool/releases/$POOL_COMMIT
+
+# The pool's programs share one budget of processor and memory: the
+# release's openpool.slice, which systemd enforces once the file is in
+# /etc/systemd/system. The stack file puts every pool container in that
+# slice. Without the file systemd would still make the slice, with no limits
+# at all, so the release's copy is installed before anything starts. That
+# only works when Docker hands its containers to systemd (its "systemd"
+# cgroup driver, the default on Ubuntu); otherwise nothing is started.
+SLICE_SOURCE=$RELEASE/deploy/systemd/openpool.slice
+SLICE=/etc/systemd/system/openpool.slice
+
+driver_problem() {
+    driver=$(docker info --format '{{.CgroupDriver}}')
+    if [ "$driver" != systemd ]; then
+        echo "Docker manages its containers with its \"$driver\" cgroup driver, not \"systemd\", so the pool's shared processor and memory limits (openpool.slice) cannot apply"
+    fi
+}
+
+install_slice() {
+    problem=$(driver_problem)
+    if [ -n "$problem" ]; then
+        echo "$1 stopped: $problem" >&2
+        exit 2
+    fi
+    if cmp -s "$SLICE_SOURCE" "$SLICE"; then
+        [ "$1" = pool-compose ] || echo "unchanged  $SLICE"
+    else
+        install -m 0644 "$SLICE_SOURCE" "$SLICE"
+        systemctl daemon-reload
+        echo "wrote      $SLICE"
+    fi
+}
 
 if [ "${1:-}" = setup ]; then
     shift
+    if [ "${1:-}" = --check ]; then
+        # Change nothing: tell the check what was found here, on the server.
+        problem=$(driver_problem)
+        if [ -n "$problem" ]; then
+            set -- "$@" --host-problem "$problem"
+        elif ! cmp -s "$SLICE_SOURCE" "$SLICE"; then
+            set -- "$@" --host-note "$SLICE is not this release's yet; pool-compose installs it when the stack starts"
+        fi
+    else
+        install_slice setup
+    fi
     # A throwaway container from the release's own image, as root so it can
     # write the root-only settings folder, with nothing else allowed.
     exec docker run --rm --user 0:0 --read-only --tmpfs /tmp --cap-drop ALL \
@@ -26,8 +70,13 @@ if [ "${1:-}" = setup ]; then
         python tools/setup.py --settings /run/pool/deploy.env --folder /etc/openpool "$@"
 fi
 
+# Anything that starts containers first makes sure the shared limits are in place.
+case "${1:-}" in
+    up|run|create|start|restart) install_slice pool-compose ;;
+esac
+
 if [ -n "${EXTRA_COMPOSE_FILE:-}" ]; then
     set -- -f "$EXTRA_COMPOSE_FILE" "$@"
 fi
 exec docker compose --env-file "$SETTINGS" --env-file "$CONFIG/network.env" \
-    -f "/opt/openpool/releases/$POOL_COMMIT/deploy/compose/compose.yml" "$@"
+    -f "$RELEASE/deploy/compose/compose.yml" "$@"

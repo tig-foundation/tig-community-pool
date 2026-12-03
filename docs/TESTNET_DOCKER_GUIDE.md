@@ -141,6 +141,16 @@ tables and permissions, then the API and the collectors, and nginx once the
 API answers. Every container that runs all the time is restarted by Docker
 if it stops, and again when the server restarts.
 
+The pool's own programs (the API, the four collectors and the coordinator,
+plus the one-off jobs) share one budget of processor and memory: 1.5 cores
+and 2 GB between them, slowing down from about 1.75 GB, with no swap. It is
+the same budget as a pool installed without Docker, kept in the same file,
+`openpool.slice`, which systemd (the server's service manager) enforces; the
+stack places each of the pool's containers inside it. `pool-compose` installs
+that file from the release before anything starts (Step 7). nginx and the
+practice database stay outside it, so a busy pool can't slow down either;
+the practice database has its own limit of 2 cores and 2 GB.
+
 The containers keep nothing important inside themselves. What you write
 yourself lives in folders on the server; each container is given
 (**mounted**) only the files it needs, read-only:
@@ -222,11 +232,6 @@ needs both.
 | **How long to keep records, and how much disk** | Measure how fast the pool's records grow, then choose how long to keep them and how big the disks must be |
 | **Extra copies of the evidence** | Whether the backup server also keeps a full copy of everything the pool has read from TIG, and whether it reads from TIG by itself too |
 | **Money settings** | The spending limit, the operator's income wallet and reserve, CPU and/or GPU, and the TIG runtime version |
-
-**Not in the Docker setup yet.** Installed without Docker, the pool's
-programs share a cap on how much processor and memory they may use together
-(1.5 cores and 2 GB).
-The stack doesn't have that cap yet; only the practice database is limited.
 
 Some jobs aren't built into the pool yet and are done by hand, on testnet as
 well as on mainnet: claiming TIG rewards and recording them, parts of round
@@ -410,11 +415,16 @@ apt-get update
 apt-get install -y docker.io docker-compose-v2 docker-buildx git curl openssl ca-certificates python3
 systemctl enable --now docker
 
-# check: four version lines, then "active"
+# check: four version lines, then "active" and "systemd"
 docker --version; docker compose version; docker buildx version; git --version; systemctl is-active docker
+docker info --format '{{.CgroupDriver}}'
 ```
 
 Docker Compose must be version 2.24 or newer; Ubuntu's own packages are.
+The last line, `systemd`, means Docker hands its containers to systemd to
+manage, which Ubuntu's Docker does by default. The pool's shared processor
+and memory budget relies on it, and `pool-compose` refuses to start anything
+without it.
 
 ## Step 3: the settings folders
 
@@ -1012,7 +1022,11 @@ table above. On the way it:
   page;
 - fetches Cloudflare's current address list for nginx;
 - makes the certificate's private key and the request for Cloudflare, and
-  prints the request.
+  prints the request;
+- installs the pool's processor and memory budget, the release's
+  `openpool.slice`, as `/etc/systemd/system/openpool.slice` (see
+  [How the pool runs in Docker](#how-the-pool-runs-in-docker)). This one
+  file lives outside `/etc/openpool/`, because systemd reads it from there.
 
 You can run setup again at any time; after changing your settings file, for
 example. It never replaces a secret that already exists (the operator token
@@ -1024,14 +1038,17 @@ addresses, the wallet, the network, the release and the file locations.
 pool-compose setup
 ```
 
-Expected: one line for each file, starting `wrote`, then
+Expected: `wrote      /etc/systemd/system/openpool.slice`, then one line for
+each settings file, starting `wrote`, then
 `No certificate yet. Paste this request into Cloudflare to get the origin certificate:` and the
 request itself. You don't need to copy it now; Step 8 shows it again.
 
 If setup stops with `setup stopped:`, the rest of the line says what's
 wrong, for example a line missing from the settings file, a wallet address
 with capital letters, or a worker tag that isn't published on GitHub (then
-members couldn't install the worker). Correct it and run setup again.
+members couldn't install the worker). It also stops if Docker doesn't hand
+its containers to systemd (Step 2's last check). Correct it and run setup
+again.
 
 **The operator token.** `runtime.env` now contains a long random password on
 the line starting `OPENPOOL_OPERATOR_TOKEN=`. It is what you type to sign in to
@@ -1409,6 +1426,27 @@ tries; the website files then also say `already in place`.
 `Exited (0)` is right for the three jobs: they did their work and finished.
 `(healthy)` on the API means it answers its own check. The number of
 migrations depends on the release.
+
+Then check that the pool's programs are inside their shared budget:
+
+```sh
+systemctl show openpool.slice -p CPUQuotaPerSecUSec -p MemoryMax -p TasksMax
+ls /sys/fs/cgroup/openpool.slice | grep -c '^docker-'
+```
+
+Expected:
+
+```
+CPUQuotaPerSecUSec=1.500000s
+MemoryMax=2147483648
+TasksMax=256
+6
+```
+
+That is 1.5 cores, 2 GB and at most 256 processes, shared by the `6`
+containers that run all the time inside it. If the limits show `infinity`,
+the file isn't installed: run `pool-compose setup`, and the limits apply to
+the running pool at once.
 
 **Now take the first-start line out again.** Delete the line `FIRST_START=yes`
 from `/root/openpool-deploy.env`. From now on `init` refuses an empty
@@ -2207,7 +2245,10 @@ install -m 0700 /opt/openpool/releases/$NEW_COMMIT/deploy/compose/pool-compose /
 
 Setup prints `wrote` for each file that changed, for example
 `release-manifest.json` and `service.json`, and `unchanged` (or `kept`, for
-the certificate's key) for the rest.
+the certificate's key) for the rest. The first line is about
+`/etc/systemd/system/openpool.slice`: `unchanged`, unless the new release
+changed the pool's processor and memory budget, which then applies to the
+running pool at once.
 If setup or its check stops, nothing has been restarted: the pool still runs
 the old release. Correct what it names and run the block again, or
 [go back](#going-back).
