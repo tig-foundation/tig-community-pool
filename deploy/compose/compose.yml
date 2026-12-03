@@ -1,8 +1,9 @@
 # openpool's own programs, as a docker compose stack.
 #
-# The database is not part of this file. On mainnet it is the operator's own
-# PostgreSQL, reached through the DSNs in the settings files. A testnet
-# practice database is added by a separate compose file the operator writes.
+# The database is not part of this file. It is the operator's own PostgreSQL,
+# reached through the login line in database-dsn: on another server, at a
+# provider, or (for a practice pool) in a container the operator starts on the
+# pool's network.
 #
 # Values such as ${POOL_COMMIT} come from the deploy settings file, passed
 # with --env-file.
@@ -228,9 +229,14 @@ services:
     stop_grace_period: 30s
 
 networks:
-  # The stack's main network: the pool's programs and, on testnet, the
-  # practice database. Docker picks its addresses.
-  default: {}
+  # The stack's main network, for the pool's programs. Like the volumes, it is
+  # created once by the operator (docker network create openpool) and compose
+  # never deletes it, so a container the operator runs on this server, such
+  # as a practice database, can join it. Nothing outside the server can reach
+  # it. Docker picks its addresses.
+  default:
+    name: openpool
+    external: true
   # Only nginx and the API. Fixed addresses, so nginx always reaches the
   # same API and the API knows which address is nginx. If this range is
   # already used on the server, change it here and in the two addresses above.

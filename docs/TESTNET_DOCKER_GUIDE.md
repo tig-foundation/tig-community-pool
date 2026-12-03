@@ -37,7 +37,7 @@ The guide has two stages:
 | [Step 2](#step-2-install-docker-and-the-other-system-software) | Install Docker, Docker Compose, Git and a few tools |
 | [Step 3](#step-3-the-settings-folders) | Create the folders for the settings and the code |
 | [Step 4](#step-4-download-the-pools-code-and-build-its-image) | Download the pool's code, build the pool's image, and install the stack's command |
-| [Step 5](#step-5-the-database) | Say how the pool reaches its database; on testnet, set up the practice database |
+| [Step 5](#step-5-the-database) | Create the pool's network, and say how the pool reaches its database; on testnet, start a simple practice database |
 | [Step 6](#step-6-the-pools-settings-files) | Save the TIG API key, then let setup write every other settings file |
 | [Step 7](#step-7-cloudflare-and-the-certificate) | Set up Cloudflare and save the certificate |
 | [Step 8](#step-8-the-pools-volumes-and-a-last-check) | Create the pool's volumes, and check Stage 1 |
@@ -56,12 +56,12 @@ The guide has two stages:
 
 **Shaded command blocks.** Command blocks with a light red background and a
 "Testnet only" label are only for this guide's practice setup: the practice
-database (Step 5 and its page) and testnet's free fee credit (Step 14). A
-production pool doesn't run them. Every other block is also part of a
-production setup, sometimes with mainnet values instead of testnet ones.
-(GitHub can't shade code blocks. There, look for the red "Testnet only" boxes
-in Step 5 and on the practice database's page; Step 14's credit exists only
-on testnet.)
+database (on its own page, from Step 5) and testnet's free fee credit
+(Step 14). A production pool doesn't run them. Every other block is also part
+of a production setup, sometimes with mainnet values instead of testnet ones.
+(GitHub can't shade code blocks. There, the practice database's page says
+at the top that it is for testnet only, and Step 14's credit exists only on
+testnet.)
 
 ## What "testnet" means, and why start there
 
@@ -116,18 +116,15 @@ A **container** is a program packed together with everything it needs
 (Python, the pool's add-ons, the pool's code) and run in its own sealed-off
 space on the server. The package it is started from is an **image**. This
 guide builds one image itself, the pool's, from the release's code. nginx
-and, on testnet, the practice database (PostgreSQL) come as ready-made
-images.
+comes as a ready-made image.
 
 **Docker Compose** starts and stops a group of containers together, as a
 **stack**, from one file that describes them all. The release brings that
-file, `deploy/compose/compose.yml`; a second, testnet-only file adds the
-practice database to it. Each part of the pool is one **service** in the
-stack:
+file, `deploy/compose/compose.yml`. Each part of the pool is one
+**service** in the stack:
 
 | Service | What it does | Runs |
 |---|---|---|
-| `db` | The practice database (**testnet only**) | All the time |
 | `init` | Creates and updates the database's tables, and opens the pool's accounts | Once per start, then stops |
 | `web-assets` | Copies the website's style and script files to where nginx serves them | Once per start, then stops |
 | `api` | The **API**, the pool's main program: the website, members' workers and the operator page | All the time |
@@ -135,9 +132,8 @@ stack:
 | `blocks`, `reports`, `funding`, `custody` | The four **collectors**, which read from TIG and Base Sepolia (Step 13 says what each reads) | All the time |
 | `coordinator` | Creates benchmarks, hands them to members and submits them to TIG | All the time |
 
-One command starts them all in the right order: the database first, then the
-tables and permissions, then the API and the collectors, and nginx once the
-API answers. Every container that runs all the time is restarted by Docker
+One command starts them all in the right order: first the database's
+tables, then the API and the collectors, and nginx once the API answers. Every container that runs all the time is restarted by Docker
 if it stops, and again when the server restarts.
 
 The pool's own programs (the API, the four collectors and the coordinator,
@@ -146,9 +142,11 @@ and 2 GB between them, slowing down from about 1.75 GB, with no swap. It is
 the same budget as a pool installed without Docker, kept in the same file,
 `openpool.slice`, which systemd (the server's service manager) enforces; the
 stack places each of the pool's containers inside it. `pool-compose` installs
-that file from the release before anything starts (Step 6). nginx and the
-practice database stay outside it, so a busy pool can't slow down either;
-the practice database has its own limit of 2 cores and 2 GB.
+that file from the release before anything starts (Step 6). nginx stays
+outside it, so a busy pool can't slow down the website's front door.
+
+The database isn't part of the stack. The pool reaches it through one line
+in a settings file, wherever it runs (Step 5).
 
 The containers keep nothing important inside themselves. What you write
 yourself lives in folders on the server; each container is given
@@ -168,7 +166,6 @@ a new, empty one. They stay when containers are replaced:
 
 | Volume | Holds |
 |---|---|
-| `openpool_db-data` | The practice database's files (**testnet only**) |
 | `openpool_spool-blocks`, `…_spool-reports`, `…_spool-funding`, `…_spool-custody` | Each collector's **spool**: a raw copy of everything it reads from TIG and Base Sepolia, saved before it goes into the database |
 | `openpool_spool-starter-credit` | The evidence for testnet's free fee credit (Step 14) |
 | `openpool_web` | The website's style and script files, every release's |
@@ -331,7 +328,6 @@ POOL_NAME="Community Pool"
 NETWORK=testnet
 RUNTIME_VERSION=0.0.8
 POOL_CONFIG_DIR=/etc/openpool
-EXTRA_COMPOSE_FILE=/opt/openpool/testnet-db/compose.testnet-db.yml
 ```
 
 | Line | What it is |
@@ -345,7 +341,6 @@ EXTRA_COMPOSE_FILE=/opt/openpool/testnet-db/compose.testnet-db.yml
 | `NETWORK` | `testnet` or `mainnet`. Setup fills in that network's addresses, chain ID and token everywhere they're needed |
 | `RUNTIME_VERSION` | The TIG runtime version, explained below |
 | `POOL_CONFIG_DIR` | The settings folder (Step 3) |
-| `EXTRA_COMPOSE_FILE` | **Testnet only**: the practice database's stack file (Step 5). A production pool leaves this line out |
 
 Don't use `#`, `&`, `$`, `"` or `\` inside `OPERATOR` or `OPENING_REASON`:
 setup refuses them, because these values are copied into other files where
@@ -526,70 +521,89 @@ Expected: `POOL_COMMIT=` followed by the commit, the same commit again,
 The pool keeps all its records in a **PostgreSQL** database, version 18:
 member accounts and balances, collateral holds, benchmarks, everything it has
 read from TIG and Base Sepolia, and the ledger of every money movement. It
-needs an empty database for them and a login that may create tables in it.
-The pool creates its tables itself when it first starts (Step 9).
+needs an empty database and a login that may create tables in it. You don't
+create the tables yourself: the pool applies its **migrations**, the scripts
+that create them, when it first starts (Step 9).
 
-**How the pool reaches its database.** The stack needs one thing from the
-database: a line saying where it is and how to log in. It is called a
-**DSN** ("data source name") and has this form:
+Setting up the database is the operator's job. The pool only needs to know
+how to reach it.
+
+**First, the pool's network.** The pool's programs talk to each other, and to
+a database on this server, over their own private network, `openpool`.
+Nothing outside the server can reach it. Create it once:
+
+```sh
+docker network create openpool
+```
+
+It prints the new network's ID, a long string of letters and digits.
+
+**How the pool reaches its database.** One line says where the database is
+and how to log in. It is called a **DSN** ("data source name") and has this
+form:
 
 ```text
 postgresql://login:password@host:5432/database
 ```
 
 It goes into one file, `/etc/openpool/database-dsn`, which only root can
-read. Setup (Step 6) copies it into the settings of the programs that use
-it, so nothing else needs the password.
+read. Setup (Step 6) copies it into the settings of the pool's programs. To
+switch the pool to another database later, you change this one line; the
+pool's stack stays as it is.
 
-If your database gives changes to the tables a login of its own, put that
-login's DSN in `/etc/openpool/owner-dsn` as well. The `init` job, which
-creates and updates the tables, then uses it, and the pool's programs use
-`database-dsn`. Their login then needs permission to use every table, which
-the release's `deploy/templates/grant-runtime-observer-privileges.sql`
-grants; the [deployment notes](MAINNET_DEPLOYMENT.md) describe this setup.
-Without `owner-dsn`, one login does both.
+### On testnet: a simple practice database
 
-### On testnet: the practice database
+For a practice pool, follow
+[the practice database page](TESTNET_PRACTICE_DATABASE.md). It starts one
+PostgreSQL container on the pool's network, with one login that may do
+everything, and writes `database-dsn` for it. It takes a few minutes.
 
-A practice pool can run its database inside the stack. Follow
-[the practice database page](TESTNET_PRACTICE_DATABASE.md): it makes the
-database's password, writes `database-dsn` for you, and adds the database to
-the stack. It takes a few minutes and ends with its own check; then carry
-on with Step 6.
+### For a production pool
 
 > [!CAUTION]
-> **The practice database is for testnet only.** It runs on the same server
-> as the pool, with no backups, replication or monitoring. A production
-> pool's database is its ledger of members' money and needs to be run to
-> production standards; the repository deliberately leaves how to the
-> operator. For example, a commercial provider such as
-> [Tiger Data](https://www.tigerdata.com/) runs PostgreSQL 18 for you. See the
+> **A production database needs far more than the practice one.** It holds
+> the members' accounts, balances and payouts, so it is the most important
+> part of the pool. Don't run it as a simple container on the pool's
+> server. At the very least it needs:
+>
+> - **separate logins for separate jobs**: one that creates and changes the
+>   tables, and one for the pool's everyday programs that can't change the
+>   tables or rewrite history;
+> - **backups** in another location, which you have restored from
+>   successfully, and ideally a live copy that can take over;
+> - **monitoring and security updates**;
+> - **safe storage of secrets**: the database logins and passwords, the TIG
+>   API key and the operator token, kept in a proper secrets store with a
+>   copy off the server.
+>
+> A provider that runs PostgreSQL for you, for example
+> [Tiger Data](https://www.tigerdata.com/), takes care of much of this. The
 > [deployment notes](MAINNET_DEPLOYMENT.md) and the
-> [backup design](BACKUP_OPERATIONS.md).
+> [backup design](BACKUP_OPERATIONS.md) describe what the pool expects.
 
-### With your own database
-
-Add your database's DSN as the only line of `/etc/openpool/database-dsn` (a
-new file), then make it readable by root only:
+Put the everyday programs' login line in `/etc/openpool/database-dsn`, and
+the login that creates and changes the tables in `/etc/openpool/owner-dsn`.
+The `init` job then uses `owner-dsn`, and everything else uses
+`database-dsn`. That login needs permission to use every table: apply the
+release's `deploy/templates/grant-runtime-observer-privileges.sql` with your
+provider's tools after the tables are created, and again after an upgrade
+that adds tables (Step 18). Then make both files readable by root only:
 
 ```sh
-chmod 0600 /etc/openpool/database-dsn
+chmod 600 /etc/openpool/database-dsn /etc/openpool/owner-dsn
 ```
 
-Then leave out the `EXTRA_COMPOSE_FILE` line from your settings file
-(Step 1): that line only adds the practice database.
-
-**Check.** The file is readable by root only, and names the database you
-expect:
+**Check.** The login file is readable by root only, and names the database
+you expect:
 
 ```sh
 ls -l /etc/openpool/database-dsn
 cut -d@ -f2 /etc/openpool/database-dsn
 ```
 
-Expected: `-rw------- 1 root root ... /etc/openpool/database-dsn`, then
-your database's host, port and name, for example
-`pool-db.example.org:5432/openpool`.
+Expected: `-rw------- 1 root root ... /etc/openpool/database-dsn`, then the
+database's host, port and name: `openpool-db:5432/openpool` for the practice
+database.
 
 ## Step 6: the pool's settings files
 
@@ -868,8 +882,7 @@ Docker Compose then only uses them. Two things follow from that:
 - **Compose can't delete them**, whatever command it is given.
 - **Compose refuses to start the pool if one is missing**, with
   `external volume "openpool_…" not found`. Without this, a missing
-  database volume would be replaced by a new, empty one, and the pool would
-  start again with no members and no balances.
+  volume would quietly be replaced by a new, empty one.
 
 Each volume starts empty. The first time a container uses it, it takes the
 right owner and permissions from the pool's image. Running the command
@@ -879,14 +892,13 @@ again does no harm: an existing volume is left as it is.
 for name in spool-blocks spool-reports spool-funding spool-custody spool-starter-credit web; do
   docker volume create openpool_$name
 done
-docker volume create openpool_db-data   # testnet only: the practice database
 ```
 
-It prints the seven volume names.
+It prints the six volume names.
 
 **Check: the end of Stage 1.** Setup's check finds nothing missing, the
-images are built, the volumes exist, Docker Compose can read the whole stack,
-and nginx accepts its settings and the certificate.
+pool's image is built, the volumes and the network exist, Docker Compose can
+read the whole stack, and nginx accepts its settings and the certificate.
 
 Docker Compose won't read the stack without the two start heights, which
 only Step 9 works out, so the check stands in a `1` for each; nothing is
@@ -899,6 +911,7 @@ without starting a web server:
 pool-compose setup --check
 docker image ls --format '{{.Repository}}:{{.Tag}}' | grep -E "^openpool:$POOL_COMMIT\$"
 docker volume ls -q --filter name=openpool_ | sort | tr '\n' ' '; echo
+docker network inspect openpool --format 'network {{.Name}} is in place'
 TIG_START_HEIGHT=1 BASE_START_HEIGHT=1 pool-compose config --quiet && echo "stack settings ok"
 TIG_START_HEIGHT=1 BASE_START_HEIGHT=1 pool-compose config --services | sort | tr '\n' ' '; echo
 docker run --rm --add-host api:127.0.0.1 -v /etc/openpool/nginx:/etc/nginx/conf.d:ro \
@@ -911,9 +924,10 @@ Expected:
 ```
 everything is in place
 openpool:<your commit>
-openpool_db-data openpool_spool-blocks openpool_spool-custody openpool_spool-funding openpool_spool-reports openpool_spool-starter-credit openpool_web
+openpool_spool-blocks openpool_spool-custody openpool_spool-funding openpool_spool-reports openpool_spool-starter-credit openpool_web
+network openpool is in place
 stack settings ok
-api blocks coordinator custody db funding init nginx reports web-assets
+api blocks coordinator custody funding init nginx reports web-assets
 ```
 
 and, at the end, nginx's `syntax is ok` and `test is successful`.
@@ -1012,8 +1026,7 @@ there:
 The two heights print first, for example `BASE_START_HEIGHT=` followed by a
 number in the tens of millions, and `TIG_START_HEIGHT=1392450`. Then Docker
 Compose starts the services in order, which takes about half a minute. It
-waits for each step before the next: the database, then `init`, then the
-rest. It ends with a line for each service, such as
+waits for each step before the next: `init` first, then the rest. It ends with a line for each service, such as
 `Container openpool-nginx-1 Started`.
 
 **Check.** Every service is in the state it should be:
@@ -1030,7 +1043,6 @@ api: Up 1 minute (healthy)
 blocks: Up 1 minute
 coordinator: Up 1 minute
 custody: Up 1 minute
-db: Up 1 minute (healthy)
 funding: Up 1 minute
 init: Exited (0) 1 minute ago
 nginx: Up 1 minute
@@ -1473,9 +1485,9 @@ looks inside the practice database; on production, use your provider's
 tools):
 
 ```sh
-docker exec openpool-db-1 psql -U openpool -d openpool -Atc \
+docker exec openpool-db psql -U openpool -d openpool -Atc \
   "SELECT round(balance/1e18, 6) || ' ETH' FROM openpool.accounts WHERE id='operator:custody:NATIVE'"
-docker exec openpool-db-1 psql -U openpool -d openpool -Atc \
+docker exec openpool-db psql -U openpool -d openpool -Atc \
   "SELECT healthy, reason, round(actual_native/1e18, 6) AS wallet_eth, round(recorded_native/1e18, 6) AS ledger_eth
    FROM openpool.custody_checks WHERE actual_native IS NOT NULL ORDER BY id DESC LIMIT 1"
 ```
@@ -1665,11 +1677,11 @@ start heights in the settings file must stay as they are: the collectors
 refuse to start with different ones.
 
 > [!WARNING]
-> **The volumes hold the pool's records: the practice database and every
-> spool.** Docker Compose can't delete them, because you created them
-> yourself in Step 8, but Docker's own commands can:
+> **The volumes hold the pool's records: every spool, and on testnet the
+> practice database (`openpool-practice-db`).** Docker Compose can't delete
+> them, because you created them yourself, but Docker's own commands can:
 >
-> - `docker volume rm` with an `openpool_…` name;
+> - `docker volume rm` with an `openpool_…` name, or `openpool-practice-db`;
 > - Docker's clean-up commands for unused volumes, such as
 >   `docker volume prune --all` or `docker system prune --all --volumes`,
 >   at any moment the pool's containers have been removed (for example
