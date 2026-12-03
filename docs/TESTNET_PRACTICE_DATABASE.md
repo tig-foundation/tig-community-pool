@@ -81,6 +81,7 @@ docker volume create openpool-practice-db
 docker run --detach --name openpool-db --restart unless-stopped \
   --network openpool \
   --env-file /etc/openpool/practice-db.env \
+  --cpus 2 --memory 2g \
   --shm-size 256m \
   --volume openpool-practice-db:/var/lib/postgresql \
   postgres:18.4-trixie
@@ -88,8 +89,10 @@ docker run --detach --name openpool-db --restart unless-stopped \
 
 This downloads PostgreSQL 18.4 the first time, then starts it in the
 background on the pool's network, with the settings from Part 2. Docker
-starts it again if it stops and when the server restarts. `--shm-size`
-gives PostgreSQL the shared working memory it needs for bigger queries.
+starts it again if it stops and when the server restarts. `--cpus` and
+`--memory` keep it to 2 processor cores and 2 GB of memory, so a slow query
+can't take over the server. `--shm-size` gives PostgreSQL the shared working
+memory it needs for bigger queries.
 
 **Check.** Wait about ten seconds, while the database is created on its
 first start, then ask it whether it is ready:
@@ -127,3 +130,39 @@ docker exec openpool-db psql --username openpool --dbname openpool --command '\d
   `docker stop openpool-db`. `docker start openpool-db` starts it again.
 - The practice pool's records are in the volume `openpool-practice-db`.
   Deleting that volume deletes them for good.
+
+## Upgrading PostgreSQL
+
+The database's settings live in the `docker run` command from Part 4, so a
+newer PostgreSQL 18 (for example 18.5) means removing the container and
+starting it again with the new version. The records stay in the volume
+throughout: removing a container never removes its volume.
+
+First stop the pool, so nothing is writing to the database:
+
+<!-- testnet-only -->
+```sh
+pool-compose stop
+```
+
+Then stop and remove the database's container:
+
+<!-- testnet-only -->
+```sh
+docker stop openpool-db
+docker rm openpool-db
+```
+
+Then run the `docker run` command from Part 4 again, with the new version
+in its last line in place of `18.4` (for example `postgres:18.5-trixie`),
+and run Part 4's check. When it says `accepting connections`, start the
+pool again:
+
+<!-- testnet-only -->
+```sh
+pool-compose start
+```
+
+This works between versions of PostgreSQL 18. Moving to PostgreSQL 19 needs
+the records copied out and back in with PostgreSQL's own tools; for a
+practice pool, starting a new practice pool is usually simpler.

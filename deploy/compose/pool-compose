@@ -7,9 +7,8 @@
 #   pool-compose <compose command>, for example: up -d, ps -a, logs api
 #
 # It reads the deploy settings file, uses the stack file of the release that
-# file names (POOL_COMMIT), the network's values from network.env (written by
-# setup), and EXTRA_COMPOSE_FILE if the settings name one (on testnet, the
-# practice database).
+# file names (POOL_COMMIT) and the network's values from network.env (written
+# by setup).
 set -eu
 SETTINGS=/root/openpool-deploy.env
 . "$SETTINGS"
@@ -75,8 +74,5 @@ case "${1:-}" in
     up|run|create|start|restart) install_slice pool-compose ;;
 esac
 
-if [ -n "${EXTRA_COMPOSE_FILE:-}" ]; then
-    set -- -f "$EXTRA_COMPOSE_FILE" "$@"
-fi
 exec docker compose --env-file "$SETTINGS" --env-file "$CONFIG/network.env" \
     -f "$RELEASE/deploy/compose/compose.yml" "$@"
