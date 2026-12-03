@@ -24,12 +24,9 @@ RUN groupadd --system --gid 10001 openpool \
       /var/lib/openpool/spool/custody /var/lib/openpool/spool/starter-credit \
  && install -d -m 0755 -o 10001 -g 10001 /opt/openpool/web
 
-# Add-ons first, in their own layer: rebuilding after a code change reuses
-# this layer unless the requirements themselves changed.
 COPY requirements.txt /tmp/requirements.txt
 RUN pip install -r /tmp/requirements.txt && rm /tmp/requirements.txt
 
-# The release, at the same path as a systemd installation's release folder.
 ARG POOL_COMMIT
 RUN test -n "$POOL_COMMIT" || { echo "build with --build-arg POOL_COMMIT=<full commit>" >&2; exit 1; }
 WORKDIR /opt/openpool/releases/${POOL_COMMIT}
