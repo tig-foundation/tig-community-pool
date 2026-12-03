@@ -1,9 +1,15 @@
-# Setting up a practice pool on TIG testnet with Docker, step by step
+# Deploying a pool with Docker, step by step
 
-This guide sets up a complete Community Pool on a brand-new server, connected
-to **TIG testnet** instead of the real TIG network, with every part of the
-pool running in **Docker containers** started together by **Docker Compose**.
-It explains each step as it goes. No previous knowledge is assumed.
+This guide sets up a complete pool on a brand-new server, with every part of
+the pool running in **Docker containers** started together by **Docker
+Compose**. It works for both of TIG's networks: **mainnet**, the real one,
+and **testnet**, a practice copy. You choose which in Step 1. It explains each
+step as it goes. No previous knowledge is assumed.
+
+Almost every step is the same on both networks. Where one differs, the guide
+says so with **On testnet** and **On mainnet**. If you haven't run a pool
+before, set one up on testnet first: it costs nothing, and every mistake is
+free.
 
 The guide has two stages:
 
@@ -27,17 +33,17 @@ The guide has two stages:
 
 | Section | What it covers |
 |---|---|
-| [What "testnet" means, and why start there](#what-testnet-means-and-why-start-there) | TIG testnet and Base Sepolia, and why practise there first |
-| [What changes compared with mainnet](#what-changes-compared-with-mainnet) | The network values that differ from mainnet |
+| [Mainnet and testnet](#mainnet-and-testnet) | TIG's two networks, the blockchains under them, and why practise on testnet first |
+| [What differs between the two networks](#what-differs-between-the-two-networks) | The addresses, tokens and money that differ |
 | [How the pool runs in Docker](#how-the-pool-runs-in-docker) | The containers, the folders, and how they fit together |
-| [What you will need](#what-you-will-need) | The server, domain, wallet and test ETH |
-| [What this guide doesn't cover for a production pool](#what-this-guide-doesnt-cover-for-a-production-pool) | Parts a production pool needs that this guide leaves out |
+| [What you will need](#what-you-will-need) | The server, domain, wallet, database and money |
+| [What a production pool needs beyond this guide](#what-a-production-pool-needs-beyond-this-guide) | Parts a mainnet pool needs that each operator sets up |
 | **[Stage 1: prepare](#stage-1-prepare)** | **Nothing runs until Stage 2** |
 | [Step 1](#step-1-decide-the-pools-settings) | Choose the release, network, web addresses, wallet and operator name, write them into the settings file, and get the TIG API key |
 | [Step 2](#step-2-install-docker-and-the-other-system-software) | Install Docker, Docker Compose, Git and a few tools |
 | [Step 3](#step-3-the-settings-folders) | Create the folders for the settings and the code |
 | [Step 4](#step-4-download-the-pools-code-and-build-its-image) | Download the pool's code, build the pool's image, and install the stack's command |
-| [Step 5](#step-5-the-database) | Create the pool's network, and say how the pool reaches its database; on testnet, start a simple practice database |
+| [Step 5](#step-5-the-database) | Create the pool's network, and say how the pool reaches its database: a simple practice database on testnet, your production database on mainnet |
 | [Step 6](#step-6-the-pools-settings-files) | Save the TIG API key, then let setup write every other settings file |
 | [Step 7](#step-7-cloudflare-and-the-certificate) | Set up Cloudflare and save the certificate |
 | [Step 8](#step-8-the-pools-volumes-and-a-last-check) | Create the pool's volumes, and check Stage 1 |
@@ -47,23 +53,21 @@ The guide has two stages:
 | [Step 11](#step-11-check-the-public-addresses) | Check the pool on its public addresses |
 | [Step 12](#step-12-pause-new-work-and-set-a-spending-limit) | Pause new work and set the spending limit |
 | [Step 13](#step-13-check-the-collectors-and-the-coordinator) | Check the collectors and the coordinator, and the operator page |
-| [Step 14](#step-14-record-the-free-fee-credit) | Record testnet's free 10 TIG fee credit |
-| [Step 15](#step-15-give-the-pool-wallet-test-eth-for-gas) | Send the pool wallet test ETH for gas and record it |
-| [Step 16](#step-16-open-the-pool-to-members-money) | Switch on member deposits and withdrawals |
+| [Step 14](#step-14-record-testnets-free-fee-credit) | **Testnet only:** record testnet's free 10 TIG fee credit |
+| [Step 15](#step-15-give-the-pool-wallet-eth-for-gas) | Send the pool wallet ETH for gas and record it |
+| [Step 16](#step-16-open-the-pool-to-members-money) | Switch on member deposits and withdrawals; on mainnet, fund the fee balance |
 | [Step 17](#step-17-switch-on-submissions-and-new-work) | Switch on submissions and new work |
 | [Looking after the stack](#looking-after-the-stack) | Everyday commands: status, logs, restarts, settings |
 | [Step 18](#step-18-upgrade-to-a-new-release) | Install a new pool and worker release, with a way back |
 
 **Shaded command blocks.** Command blocks with a light red background and a
-"Testnet only" label are only for this guide's practice setup: the practice
-database (on its own page, from Step 5) and testnet's free fee credit
-(Step 14). A production pool doesn't run them. Every other block is also part
-of a production setup, sometimes with mainnet values instead of testnet ones.
-(GitHub can't shade code blocks. There, the practice database's page says
-at the top that it is for testnet only, and Step 14's credit exists only on
-testnet.)
+"Testnet only" label are only for a testnet pool: the practice database (on
+its own page, from Step 5), testnet's free fee credit (Step 14) and the
+faucet's ETH (Step 15). A mainnet pool doesn't run them. Every other block is
+the same on both networks. (GitHub can't shade code blocks. There, look for
+"testnet only" in the text around them.)
 
-## What "testnet" means, and why start there
+## Mainnet and testnet
 
 TIG runs two separate copies of its network:
 
@@ -80,12 +84,14 @@ TIG testnet uses Base Sepolia. On Base Sepolia, both the test TIG and the
 "gas") are free practice versions.
 
 So a testnet pool lets you run through the whole setup, and later the whole
-money cycle, without risking anything.
+money cycle, without risking anything. A mainnet pool holds members' real
+money from the moment it opens to them.
 
-## What changes compared with mainnet
+## What differs between the two networks
 
-Almost everything is the same software and the same steps. Only the
-addresses of the networks change. These values were checked against the live
+It is the same software, the same release and the same steps. The pool's
+setup command (Step 6) fills in the right values for the network you choose
+in Step 1; you never type them yourself. These were checked against the live
 networks on 13 November 2026:
 
 | What | Mainnet | Testnet |
@@ -94,12 +100,16 @@ networks on 13 November 2026:
 | Blockchain the tokens live on | Base | Base Sepolia |
 | Chain ID (a number that identifies each blockchain, so a transfer meant for one can't be replayed on another) | `8453` | `84532` |
 | TIG token contract (the program on the blockchain that keeps the TIG balances) | `0x0c03ce270b4826ec62e7dd007f0b716068639f7b` | `0x3366feee9bbe5b830df9e1fa743828732b13959a` |
-| Blockchain access point (an "RPC" endpoint: a public server the pool asks to read the blockchain) | `https://base-rpc.publicnode.com` | `https://sepolia.base.org` for the custody collector, `https://base-sepolia-rpc.publicnode.com` for the API |
-| Free fee credit for a new pool account | none | 10 test TIG, recorded once with `tools/initialize_testnet_credit.py` |
+| Blockchain access point (an "RPC" endpoint: a public server the pool asks to read the blockchain) | `https://mainnet.base.org`, and `https://base-rpc.publicnode.com` for tracing transactions | `https://sepolia.base.org` for the custody collector, `https://base-sepolia-rpc.publicnode.com` for the API |
+| Block explorer (a website showing every transaction) | `https://basescan.org` | `https://sepolia.basescan.org` |
+| TIG dashboard (where the pool wallet gets its TIG API key) | `https://play.tig.foundation` | `https://test.tig.foundation` |
+| The pool's fee balance at TIG | Topped up with TIG through the pool (Step 16) | 10 free test TIG for a new account, recorded once (Step 14) |
+| ETH for gas | Real ETH, bought and sent from your own account (Step 15) | Free test ETH from a faucet (Step 15) |
+| The database | Yours, run to production standards (Step 5) | A simple practice container is enough (Step 5) |
 
 The test TIG token reports 18 decimal places, the same as real TIG.
 
-> **TIG testnet sometimes stops producing blocks.** A "block" is the
+> **On testnet: TIG testnet sometimes stops producing blocks.** A "block" is the
 > network's regular update, normally one a minute. From 26 October to
 > 18 November 2026, TIG testnet's newest block stayed at height 1389619. On
 > 20 November it was running normally again (block 1392450). Base Sepolia
@@ -108,7 +118,7 @@ The test TIG token reports 18 decimal places, the same as real TIG.
 > Stage 1 of this guide doesn't depend on TIG testnet. But the pool refuses
 > to do any work while TIG's newest block is more than a few minutes old, so
 > while testnet is stalled the pool will install but will not run benchmarks.
-> [Step 14](#step-14-record-the-free-fee-credit) shows how to check.
+> [Step 14](#step-14-record-testnets-free-fee-credit) shows how to check.
 
 ## How the pool runs in Docker
 
@@ -129,7 +139,7 @@ file, `deploy/compose/compose.yml`. Each part of the pool is one
 | `web-assets` | Copies the website's style and script files to where nginx serves them | Once per start, then stops |
 | `api` | The **API**, the pool's main program: the website, members' workers and the operator page | All the time |
 | `nginx` | The web server that takes visitors' connections from Cloudflare and passes them to the API | All the time |
-| `blocks`, `reports`, `funding`, `custody` | The four **collectors**, which read from TIG and Base Sepolia (Step 13 says what each reads) | All the time |
+| `blocks`, `reports`, `funding`, `custody` | The four **collectors**, which read from TIG and Base (Step 13 says what each reads) | All the time |
 | `coordinator` | Creates benchmarks, hands them to members and submits them to TIG | All the time |
 
 One command starts them all in the right order: first the database's
@@ -166,8 +176,8 @@ a new, empty one. They stay when containers are replaced:
 
 | Volume | Holds |
 |---|---|
-| `openpool_spool-blocks`, `…_spool-reports`, `…_spool-funding`, `…_spool-custody` | Each collector's **spool**: a raw copy of everything it reads from TIG and Base Sepolia, saved before it goes into the database |
-| `openpool_spool-starter-credit` | The evidence for testnet's free fee credit (Step 14) |
+| `openpool_spool-blocks`, `…_spool-reports`, `…_spool-funding`, `…_spool-custody` | Each collector's **spool**: a raw copy of everything it reads from TIG and Base, saved before it goes into the database |
+| `openpool_spool-starter-credit` | The evidence for testnet's free fee credit (Step 14). Stays empty on mainnet |
 | `openpool_web` | The website's style and script files, every release's |
 
 The pool's image has its own account, `openpool`, which every pool program
@@ -185,7 +195,9 @@ that uses it.
 | A server running **Ubuntu 24.04 or 26.04** that you can log in to as root (the administrator account) | The computer the pool runs on. See the requirements below | Step 2 |
 | A domain name managed in **Cloudflare** | The web address the pool will have, for example `testpool.example.org`. Cloudflare is a service that sits in front of the server and handles the secure (HTTPS) connection | Step 7 |
 | **MetaMask** in your browser | A wallet: a browser add-on that holds the private keys for blockchain accounts and signs transfers | Step 1 |
-| Free test ETH on Base Sepolia | Practice ETH to pay transfer fees on Base Sepolia, from a "faucet" (a website that hands out test coins) | Step 15 |
+| A **PostgreSQL 18** database | **On testnet**, the simple practice database from Step 5's page. **On mainnet**, a database run to production standards (Step 5) | Step 5 |
+| ETH for gas | **On testnet**, free test ETH on Base Sepolia from a "faucet" (a website that hands out test coins). **On mainnet**, a little real ETH on Base in your own wallet | Step 15 |
+| TIG for the fee balance | **On mainnet only**: real TIG on Base in your own wallet, to top up the pool's fee balance at TIG. Testnet gives the pool 10 test TIG for free | Step 16 |
 
 ### Server requirements
 
@@ -201,23 +213,24 @@ Use a server that doesn't already run nginx or anything else on ports 80 and
 443, such as a pool installed without Docker: the pool's nginx container
 needs both.
 
-## What this guide doesn't cover for a production pool
+## What a production pool needs beyond this guide
 
 > [!WARNING]
-> **This guide sets up a practice pool. Some parts of a real (production)
-> pool are deliberately left to each operator, and this guide either skips
-> them or uses a quick stand-in that is only good enough for testnet.**
+> **A mainnet pool holds its members' accounts, balances and payouts. This
+> guide installs and starts the pool's software; some parts of a production
+> pool are deliberately left to each operator.**
 >
 > The pool's repository doesn't provide these. Each operator decides how to
-> do them, and a production pool needs every one of them done properly.
+> do them, and a mainnet pool needs every one of them done properly before
+> it opens to members.
 
 **Parts the repository doesn't provide:**
 
 | What | In this guide | For production |
 |---|---|---|
-| **The database** | A container in the stack ([Step 5](#step-5-the-database)), testnet only | A database run to production standards, for example by a commercial PostgreSQL provider. See the caution box in Step 5 |
+| **The database** | On testnet, a simple practice container ([Step 5](#step-5-the-database)) | A database run to production standards: separate logins, tested backups in another location, monitoring, for example at a commercial PostgreSQL provider. See the caution box in Step 5 |
 | **Backups and a second server** | Not covered | A separate server in another location that keeps backups and can take over. A second folder on the same server doesn't count. See `BACKUP_OPERATIONS.md` |
-| **Server security** | Not covered | A firewall, locked-down SSH, and a safe, encrypted copy of the pool's passwords and keys kept somewhere other than the server |
+| **Server security and secrets** | Not covered | A firewall, locked-down SSH, and the pool's logins, passwords, API key and operator token kept in a proper secrets store, with a safe copy somewhere other than the server |
 | **Cloudflare and its certificate** | Set up by hand ([Step 7](#step-7-cloudflare-and-the-certificate)) | The same, plus a reminder to replace the certificate before it expires, since nothing renews it automatically |
 
 **Choices the repository leaves open:**
@@ -279,19 +292,19 @@ already has history.
 
 In MetaMask (Browser):
 
-1. Add the Base Sepolia network if MetaMask doesn't already list it
+1. Add your network if MetaMask doesn't already list it
    (**Networks → Add a network → Add a network manually**):
 
-   | Field | Value |
-   |---|---|
-   | Network name | Base Sepolia |
-   | Default RPC URL | `https://sepolia.base.org` |
-   | Chain ID | `84532` |
-   | Currency symbol | `ETH` |
-   | Block explorer URL | `https://sepolia.basescan.org` |
+   | Field | On mainnet | On testnet |
+   |---|---|---|
+   | Network name | Base | Base Sepolia |
+   | Default RPC URL | `https://mainnet.base.org` | `https://sepolia.base.org` |
+   | Chain ID | `8453` | `84532` |
+   | Currency symbol | `ETH` | `ETH` |
+   | Block explorer URL | `https://basescan.org` | `https://sepolia.basescan.org` |
 
 2. Create a new account (**Accounts → Add account**) and name it, for example,
-   "Testnet pool". Copy its address.
+   "Pool wallet". Copy its address.
 3. If MetaMask offers to upgrade it to a **"smart account"**, say no. The
    pool only works with an ordinary account; it refuses to start its wallet
    records if the account has been upgraded.
@@ -338,7 +351,7 @@ POOL_CONFIG_DIR=/etc/openpool
 | `OPERATOR` | Your operator name (item 4) |
 | `OPENING_REASON` | The note for the opening balance (item 5) |
 | `POOL_NAME` | The pool's name as visitors see it: on the website, and in the messages members sign with their wallet. Keep `Community Pool`, or choose your own: up to 40 letters, digits, spaces and `. , ' ( ) -`. You can change it later: edit this line, run setup (Step 6) and restart the API |
-| `NETWORK` | `testnet` or `mainnet`. Setup fills in that network's addresses, chain ID and token everywhere they're needed |
+| `NETWORK` | `testnet` or `mainnet` (the example says `testnet`). Setup fills in that network's addresses, chain ID and token everywhere they're needed. Choose it once: a pool's records only make sense on the network they came from |
 | `RUNTIME_VERSION` | The TIG runtime version, explained below |
 | `POOL_CONFIG_DIR` | The settings folder (Step 3) |
 
@@ -354,7 +367,10 @@ chmod 0600 /root/openpool-deploy.env
 **The runtime version** decides which version of each challenge's official
 program members run. For every active TIG challenge, the pool looks up that
 challenge's official program at this version, and only offers challenges
-where one exists. On 13 November 2026, TIG testnet listed 11 challenges.
+where one exists. Which challenges are active depends on the network and the
+round. On mainnet on 27 October 2026, seven challenges were offered at
+`0.0.8`. As an example on testnet: on 13 November 2026, TIG testnet listed 11
+challenges.
 Eight have a `0.0.8` program: satisfiability, vehicle routing, knapsack,
 vector search, hypergraph, neural-net optimizer, job scheduling and energy
 arbitrage. The other three (zk optimization, CUR decomposition and influence
@@ -377,17 +393,20 @@ get it now.
 In the browser:
 
 1. In MetaMask, switch to the pool wallet account (item 3).
-2. Open the testnet dashboard at <https://test.tig.foundation>, read the terms,
-   and connect the wallet. If MetaMask asks you to sign a message, that's
-   fine. Don't approve any transaction.
+2. Open TIG's dashboard, <https://play.tig.foundation> on mainnet or
+   <https://test.tig.foundation> on testnet, read the terms, and connect the
+   wallet. If MetaMask asks you to sign a message, that's fine. Don't approve
+   any transaction.
 3. Copy the API key with the copy icon next to it and put it in your
    password manager. Treat it like a password: anyone who has it can submit
    benchmarks as your pool. It goes into its own file in Step 6, **not**
    into `/root/openpool-deploy.env`.
 
-Connecting also gives the pool wallet testnet's free 10 TIG fee credit,
-which the pool records in Step 14. Until then, **don't top up** the fee
-balance on TIG's dashboard (the **Top-Up TIG** / **Burn Tokens** buttons).
+**Don't top up the fee balance on TIG's dashboard** (the **Top-Up TIG** /
+**Burn Tokens** buttons), on either network. The pool keeps its own record of
+the fee balance and checks it against TIG's, so top-ups go through the pool:
+on mainnet in Step 16. On testnet, connecting gives the pool wallet a free
+10 TIG fee credit, which the pool records in Step 14.
 
 **Check:**
 
@@ -395,7 +414,7 @@ balance on TIG's dashboard (the **Top-Up TIG** / **Burn Tokens** buttons).
 cat /root/openpool-deploy.env
 ```
 
-It should show your twelve lines. The wallet should be `0x` followed by 40
+It should show your eleven lines. The wallet should be `0x` followed by 40
 characters, all lower case.
 
 ## Step 2: install Docker and the other system software
@@ -651,8 +670,9 @@ settings file and `database-dsn`, and writes the files in the
 table above. On the way it:
 
 - fills in the release's templates with your addresses, wallet and
-  network. For testnet, that means TIG testnet, Base Sepolia's chain ID
-  (`84532`), the test TIG token, and Base Sepolia's addresses;
+  network: TIG's address, Base's chain ID, the TIG token and Base's
+  addresses for the network you chose (the table in
+  [What differs between the two networks](#what-differs-between-the-two-networks));
 - builds the **release manifest** from the two tags. Members' computers ask
   the pool which worker version to install, and the manifest is the answer:
   the pool version, the worker version that goes with it, and the runtime
@@ -720,13 +740,14 @@ Step 7. Any other `PROBLEM:` line says what to correct. If it also prints
 `note: submission.env is missing`, Part 1 wasn't done; the pool can start
 without it, but submissions stay off until the file holds the key.
 
-**Why two Base Sepolia addresses.** The custody collector uses Base's
+**Why two Base addresses on testnet.** The custody collector uses Base's
 official `sepolia.base.org`, which always gives the same answer about which
 blocks are final. The API uses `base-sepolia-rpc.publicnode.com`, because it
 also answers one request the official address refuses: tracing a
 transaction. publicnode isn't used for the collector, because its machines
 disagree with each other about which blocks are final, and the collector then
-rejects most of what it reads.
+rejects most of what it reads. On mainnet, both use Base's official
+`mainnet.base.org`, and only tracing goes to `base-rpc.publicnode.com`.
 
 All the on/off switches (`funds_enabled`, `work_enabled`,
 `settlement_enabled`, `submissions_enabled`, `new_work_enabled`) stay `false`
@@ -951,11 +972,11 @@ Two starting points are given to the collectors. **Once the pool has
 started, they must never change:**
 
 - **The TIG start height**: the TIG block the blocks collector starts reading
-  from, set to TIG testnet's newest block.
-- **The Base start height**: the Base Sepolia block the custody collector
-  starts from. The wallet's opening balance is taken as it was just before
-  it. It's set to Base Sepolia's newest **finalized** block (one that can no
-  longer change) plus one.
+  from, set to TIG's newest block.
+- **The Base start height**: the Base block (Base Sepolia on testnet) the
+  custody collector starts from. The wallet's opening balance is taken as it
+  was just before it. It's set to the newest **finalized** block (one that
+  can no longer change) plus one.
 
 They are worked out **in the same command that starts the pool**. The
 blocks collector only ever reads TIG's newest block and never goes back for
@@ -991,24 +1012,26 @@ The command:
 
 So if the start stops with an error, you can fix the cause and run the same
 block again: until a collector has started, its height is worked out afresh.
-Once it has started, its height is kept.
+Once it has started, its height is kept. It asks your network's TIG and Base
+for the heights, at the addresses setup wrote into `network.env`.
 
 ```sh
 E=/root/openpool-deploy.env
 . $E
+. /etc/openpool/network.env
 never_started() {
   docker volume inspect "openpool_spool-$1" >/dev/null 2>&1 || return 0
   [ -z "$(docker run --rm -v "openpool_spool-$1:/spool:ro" --entrypoint ls "openpool:$POOL_COMMIT" -A /spool)" ]
 }
 if never_started custody; then
   sed -i '/^BASE_START_HEIGHT=/d' $E
-  echo "BASE_START_HEIGHT=$(curl -fsS -X POST https://sepolia.base.org -H 'Content-Type: application/json' \
+  echo "BASE_START_HEIGHT=$(curl -fsS -X POST "$BASE_RPC_URL" -H 'Content-Type: application/json' \
     -d '{"jsonrpc":"2.0","id":1,"method":"eth_getBlockByNumber","params":["finalized",false]}' \
     | python3 -c 'import json,sys; print(int(json.load(sys.stdin)["result"]["number"], 16) + 1)')" >> $E
 fi
 if never_started blocks; then
   sed -i '/^TIG_START_HEIGHT=/d' $E
-  echo "TIG_START_HEIGHT=$(curl -fsS https://testnet-api.tig.foundation/get-block \
+  echo "TIG_START_HEIGHT=$(curl -fsS "$TIG_API_URL/get-block" \
     | python3 -c 'import json,sys; print(json.load(sys.stdin)["block"]["details"]["height"])')" >> $E
 fi
 tail -n 2 $E
@@ -1144,7 +1167,8 @@ Expected: a block of settings. The ones to look at:
     "token": "0x3366feee9bbe5b830df9e1fa743828732b13959a",
 ```
 
-- `chain_id` 84532 and the `token` show it is on testnet.
+- `chain_id` and `token` show the network: `84532` and `0x3366…` on testnet,
+  as here, or `8453` and `0x0c03…` on mainnet.
 - `origin` and `api_origin` are your two addresses from Step 1, and
   `custody` is your pool wallet.
 - `pool_commit` is the commit from Step 4, and `release_digest` is a
@@ -1173,7 +1197,7 @@ Expected:
 
 ```
 200 website
-{"api_version":"2.0", … "chain_id":84532, … }
+{"api_version":"2.0", … "chain_id":84532, … }   (8453 on mainnet)
 401 wrong worker token
 000 direct, not via Cloudflare
 ```
@@ -1277,14 +1301,14 @@ only thing holding work back is your pause.
 Four of the pool's programs are **collectors**: each one watches something
 outside the pool and writes what it sees into the database.
 
-- **blocks** reads every new TIG testnet block, from the TIG start height on.
+- **blocks** reads every new TIG block, from the TIG start height on.
   That's how the pool learns what happened to its benchmarks and what each
   member has earned.
 - **reports** reads TIG's round reports, which the pool needs when it
   settles each round.
 - **funding** watches the pool's prepaid fee balance at TIG. It prints
   nothing while things are fine.
-- **custody** watches the pool wallet on Base Sepolia, from the Base start
+- **custody** watches the pool wallet on Base, from the Base start
   height on, so every token that comes in or goes out is accounted for.
   **Its first reading records the wallet's opening balance**, once and for
   good. It only does that while new work is paused, so until Step 12 it kept
@@ -1309,9 +1333,9 @@ done
 
 | Program | What it should say |
 |---|---|
-| blocks | `database capture: {… "complete": true, … "height": …}`, with a height at or above your TIG start height. It shouldn't warn `missing block observations`. If TIG testnet is stalled it also warns `block collection is behind the configured freshness limit`; that clears by itself once testnet moves again |
+| blocks | `database capture: {… "complete": true, … "height": …}`, with a height at or above your TIG start height. It shouldn't warn `missing block observations`. If TIG is stalled (it happens on testnet) it also warns `block collection is behind the configured freshness limit`; that clears by itself once TIG moves again |
 | custody | `custody capture recorded: {… 'healthy': True, 'reason': 'reconciled'}`. The first one is the opening balance |
-| coordinator | `pinned vehicle_routing runtime 0.0.8 for c002`, the same for knapsack (`c003`) and energy arbitrage (`c008`), then `coordinator progress: …` every 3 seconds |
+| coordinator | One `pinned … runtime 0.0.8 for c00…` line for each active challenge, for example `pinned vehicle_routing runtime 0.0.8 for c002`, then `coordinator progress: …` every 3 seconds. On testnet in November 2026 that was vehicle routing (`c002`), knapsack (`c003`) and energy arbitrage (`c008`); mainnet has more |
 
 reports and funding print little or nothing at this stage.
 
@@ -1322,7 +1346,8 @@ seconds: that's it waiting for the pause. Afterwards it may still log
 didn't trust, and it tried again. It is only a problem if the warning keeps
 repeating with no `recorded` line in between. In that case, check that
 `/etc/openpool/collector.env` says
-`OPENPOOL_CUSTODY_RPC_URL=https://sepolia.base.org`.
+`OPENPOOL_CUSTODY_RPC_URL=https://sepolia.base.org` on testnet, or
+`https://mainnet.base.org` on mainnet.
 
 **Now check the operator page.** Open `https://testpool.example.org/operator`
 (your address), sign in with the operator token from Step 6 if you aren't
@@ -1331,11 +1356,15 @@ already, and reload it. Expect:
 - **Wallet reconciliation** ready, with zero opening funds. If it isn't yet,
   give the custody collector a minute and reload.
 - New work **paused**, and your spending limit shown.
-- Block observation following TIG testnet's newest block.
-- Submission fee funding not ready yet. Its free credit is recorded in the
-  next step.
+- Block observation following TIG's newest block.
+- Submission fee funding not ready yet. On testnet, its free credit is
+  recorded in the next step; on mainnet, it is topped up in Step 16.
 
-## Step 14: record the free fee credit
+## Step 14: record testnet's free fee credit
+
+> [!NOTE]
+> **Testnet only.** On mainnet there is no free credit: skip to Step 15. The
+> pool's fee balance is topped up with real TIG in Step 16.
 
 TIG charges a small fee for each benchmark the pool submits. The fees come
 out of a prepaid **fee balance** that TIG keeps for the pool wallet, and the
@@ -1426,30 +1455,36 @@ wallet yet, connect it as in Step 1, item 6, and try again later. If the fee
 balance was topped up before the credit was recorded, don't try to fix that
 by hand; ask before going further.
 
-## Step 15: give the pool wallet test ETH for gas
+## Step 15: give the pool wallet ETH for gas
 
-Every transaction the pool wallet sends on Base Sepolia (paying a member's
+Every transaction the pool wallet sends on Base (paying a member's
 withdrawal, topping up the fee balance at TIG) costs a little ETH as **gas**.
-This step puts some test ETH in the wallet and records it in the pool's books
-as the operator's gas money (**Network fee funds** on the operator page).
+This step puts some ETH in the wallet and records it in the pool's books as
+the operator's gas money (**Network fee funds** on the operator page). On
+testnet it's free test ETH from a faucet; on mainnet it's real ETH from your
+own account.
 
 The pool doesn't record incoming ETH by itself. The custody collector only
 notices that the wallet now holds more ETH than the books say, and shows
 **Wallet reconciliation** as "Check required" until you record where it came
 from. You do that on the operator page, once the transfer is **finalized**:
-on Base Sepolia that takes about half an hour.
+on both networks that takes about half an hour.
 
-Get the test ETH into **your own** MetaMask account first, then send it on to
-the pool wallet. Faucets often send through a program on the blockchain
-rather than straight from one wallet to another, and the pool would then
-need extra details to verify it. A plain send from your own account needs
-only its transaction hash.
+Send the ETH from **your own** MetaMask account, as a plain send. Faucets
+often send through a program on the blockchain rather than straight from one
+wallet to another, and the pool would then need extra details to verify it.
+A plain send from your own account needs only its transaction hash. Don't
+send it from a wallet registered as a member's: a transfer from a member
+wallet counts as that member's money.
 
 How much: the pool's gas use is tiny, and your spending limit from Step 12
-allows 0.0005 ETH a day. A transfer on Base Sepolia costs well under
-0.00001 ETH, so 0.001 ETH lasts for hundreds of them.
+allows 0.0005 ETH a day. A transfer on Base costs well under 0.00001 ETH, so
+0.001 ETH lasts for hundreds of them.
 
-1. **Get test ETH** (Browser). Use one of the Base Sepolia faucets listed in
+1. **Get ETH into your own account** (Browser). **On mainnet**, buy a little
+   ETH on Base, for example on an exchange that can send it to the Base
+   network, and send it to your own MetaMask account. **On testnet**, use one
+   of the Base Sepolia faucets listed in
    [Base's docs](https://docs.base.org/base-chain/tools/network-faucets), for
    example the [Coinbase Developer Platform
    faucet](https://portal.cdp.coinbase.com/onchain-tools/faucet) (needs a
@@ -1461,9 +1496,9 @@ allows 0.0005 ETH a day. A transfer on Base Sepolia costs well under
    already hold real ETH on Ethereum mainnet, and say so with a message like
    "you need at least 0.001 ETH on Ethereum Mainnet". The Coinbase faucet
    asks for a sign-in instead.
-2. **Send it to the pool wallet** (MetaMask). On the Base Sepolia network,
-   from your own account, send 0.001 ETH to the pool wallet address from
-   Step 1. Leave everything else as MetaMask suggests.
+2. **Send it to the pool wallet** (MetaMask). On your network (Base or Base
+   Sepolia), from your own account, send 0.001 ETH to the pool wallet
+   address from Step 1. Leave everything else as MetaMask suggests.
 3. **Copy the transaction hash.** In MetaMask open **Activity**, click the
    transfer and choose **View on block explorer**. The hash is the long code
    starting `0x` at the top of that page.
@@ -1499,7 +1534,7 @@ Expected (with your amount):
 t|reconciled|0.001000|0.001000
 ```
 
-**If the faucet paid the pool wallet directly.** That's fine, but the ETH
+**On testnet: if the faucet paid the pool wallet directly.** That's fine, but the ETH
 arrived through the faucet's program (the explorer lists it under
 "Internal transactions"), so you need its **call path** as well as the
 hash. The call path says where inside the transaction the payment sits. This
@@ -1540,10 +1575,6 @@ it:
 
 New work stays off, so no benchmarks start yet. That's the next step.
 
-On mainnet this stage also includes the first **fee top-up**: sending TIG
-from the pool wallet to TIG to pay for submissions. Testnet's free 10 TIG
-credit from Step 14 already covers that, so skip it for now.
-
 In `/etc/openpool/service.json`, change the line
 `"funds_enabled": false,` to `"funds_enabled": true,`. The API reads
 `service.json` when it starts, so restart it:
@@ -1573,10 +1604,55 @@ Then in the browser, open your pool's main address and click **Connect
 wallet** with **your own** MetaMask account (not the pool wallet). Under
 **Member funds** you should see "Send TIG from your verified member wallet to
 the pool address below", your pool wallet's address, and "Network: Chain
-84532 · TIG contract: 0x3366…".
+84532 · TIG contract: 0x3366…" on testnet, or "Chain 8453 · TIG contract:
+0x0c03…" on mainnet.
 
 To switch member funds off again, change the line back to `false` and
 restart the API.
+
+### On mainnet: fund the pool's fee balance
+
+On testnet, the free credit from Step 14 already pays for submissions; skip
+this part. On mainnet the pool's fee balance at TIG starts at zero, and the
+pool submits nothing until it has some. It is paid from the **operator's
+TIG** held in the pool wallet, through the pool, so that the pool's records
+and TIG's agree.
+
+**Part 1: send operator TIG to the pool wallet.** From **your own** MetaMask
+account on Base (not the pool wallet, and not a wallet registered as a
+member's), send some TIG to the pool wallet. TIG's own docs suggest starting
+with 5 TIG; the example spending limit from Step 12 lets the pool spend up to
+1 TIG of fees a day. If MetaMask doesn't list TIG, add it under **Tokens →
+Import tokens** with the token contract
+`0x0c03ce270b4826ec62e7dd007f0b716068639f7b`.
+
+**Part 2: record it as operator money** (operator page). Once the transfer
+is finalized, about half an hour later, it appears under **Wallet
+reconciliation** for review. Choose **Operator funding**, note where it came
+from (for example "sent from the operator's own wallet"), and click **Credit
+funds**. The TIG now counts as operator money the pool may spend on fees.
+
+**Part 3: the top-up** (operator page, then MetaMask, then the operator
+page):
+
+1. Under **Submission fee funding**, click **Prepare fee top-up**. Keep the
+   suggested amount (TIG's minimum) or enter more, keep the suggested
+   maximum network fee, and click **Prepare top-up**. The pool reserves the
+   TIG and the network fee in its books, and shows the **manual fee top-up
+   details**: the address to send to, the exact amount, and the transaction
+   number (**nonce**) to use.
+2. In MetaMask, switch to the pool wallet account and send exactly that
+   amount of TIG to that address, with that nonce. MetaMask only lets you
+   choose the nonce after you switch on **Settings → Advanced → Customize
+   transaction nonce**.
+3. Once it's finalized, click **Check transfer** next to the top-up on the
+   operator page. The pool verifies the transfer and then waits for TIG to
+   confirm the top-up; the funding collector picks that up by itself.
+
+**Check.** On the operator page, **Submission fee funding** turns ready, and
+shows the same balance for TIG and for the pool's ledger. If something
+doesn't match, don't try to fix it by hand; ask before going further. The
+[fee funding notes](PROTOCOL_FUNDING.md) explain each state.
 
 ## Step 17: switch on submissions and new work
 

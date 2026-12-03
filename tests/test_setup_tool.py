@@ -107,7 +107,8 @@ class SetupToolTests(unittest.TestCase):
         self.assertEqual(self.env('collector.env')['OPENPOOL_CUSTODY_RPC_URL'], 'https://sepolia.base.org')
         self.assertEqual(self.env('network.env'), {'TIG_API_URL': 'https://testnet-api.tig.foundation', 'CHAIN_ID': '84532',
             'TIG_TOKEN': '0x3366feee9bbe5b830df9e1fa743828732b13959a', 'CUSTODY_POLL_SECONDS': '5',
-            'CUSTODY_BATCH_SIZE': '200', 'CUSTODY_RPC_INTERVAL_SECONDS': '0.5'})
+            'CUSTODY_BATCH_SIZE': '200', 'CUSTODY_RPC_INTERVAL_SECONDS': '0.5',
+            'BASE_RPC_URL': 'https://sepolia.base.org'})
         for name in ('owner.env', 'runtime.env', 'collector.env'):
             self.assertEqual(self.env(name)['OPENPOOL_DATABASE_DSN'], 'postgresql://postgres:pw1@db:5432/openpool')
         self.assertEqual(len(self.env('runtime.env')['OPENPOOL_OPERATOR_TOKEN']), 64)
@@ -151,6 +152,7 @@ class SetupToolTests(unittest.TestCase):
                          (8453, 'https://mainnet.base.org', 'https://base-rpc.publicnode.com'))
         self.assertEqual(self.read_json('coordinator.json')['binary_hosts'][0], 'mainnet-api.tig.foundation')
         self.assertEqual(self.env('network.env')['CUSTODY_POLL_SECONDS'], '15')
+        self.assertEqual(self.env('network.env')['BASE_RPC_URL'], 'https://mainnet.base.org')
 
     def test_refuses_settings_it_cannot_use(self):
         cases = {

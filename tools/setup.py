@@ -230,7 +230,8 @@ def setup(settings_file, folder, get=fetch):
     write(folder / 'network.env', ''.join(f'{key}={value}\n' for key, value in (
         ('TIG_API_URL', net['tig_api_url']), ('CHAIN_ID', net['chain_id']), ('TIG_TOKEN', net['token']),
         ('CUSTODY_POLL_SECONDS', net['custody_poll_seconds']), ('CUSTODY_BATCH_SIZE', net['custody_batch_size']),
-        ('CUSTODY_RPC_INTERVAL_SECONDS', net['custody_rpc_interval_seconds']))), 0o644, report)
+        ('CUSTODY_RPC_INTERVAL_SECONDS', net['custody_rpc_interval_seconds']),
+        ('BASE_RPC_URL', net['custody_rpc_url']))), 0o644, report)
 
     def json_file(name, owned):
         path = folder / name

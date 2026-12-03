@@ -8,11 +8,11 @@
 > keys kept in a proper secrets store. A single container with one
 > all-powerful login, on the same server as the pool, has none of that. It
 > is only for practising with test money. See
-> [Step 5 of the guide](TESTNET_DOCKER_GUIDE.md#step-5-the-database) and the
+> [Step 5 of the guide](DEPLOYMENT_GUIDE.md#step-5-the-database) and the
 > [deployment notes](MAINNET_DEPLOYMENT.md).
 
 This page belongs to
-[Step 5 of the testnet guide](TESTNET_DOCKER_GUIDE.md#step-5-the-database).
+[Step 5 of the deployment guide](DEPLOYMENT_GUIDE.md#step-5-the-database).
 It starts the simplest database a practice pool can use: one PostgreSQL 18
 container on the same server, with one login, `openpool`, that may do
 everything, and one database, also called `openpool`.
@@ -105,7 +105,7 @@ docker exec openpool-db pg_isready --username openpool --dbname openpool
 Expected: `/var/run/postgresql:5432 - accepting connections`.
 
 Then go back to the check at the end of
-[Step 5](TESTNET_DOCKER_GUIDE.md#step-5-the-database).
+[Step 5](DEPLOYMENT_GUIDE.md#step-5-the-database).
 
 ## The tables
 
