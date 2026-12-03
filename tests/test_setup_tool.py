@@ -57,14 +57,17 @@ class SetupToolTests(unittest.TestCase):
         (self.release / 'BUILD_COMMIT').write_text(COMMIT + '\n')
         self.folder = root / 'config'
         self.folder.mkdir(mode=0o700)
-        (self.folder / 'owner-dsn').write_text('postgresql://openpool_owner:pw1@db:5432/openpool\n')
-        (self.folder / 'runtime-dsn').write_text('postgresql://openpool_runtime:pw2@db:5432/openpool\n')
+        self.login('database-dsn', 'postgresql://postgres:pw1@db:5432/openpool')
         self.settings = root / 'deploy.env'
         self.write_settings()
         patcher = patch.object(self.tool, 'RELEASE', self.release)
         patcher.start()
         self.addCleanup(patcher.stop)
         self.addCleanup(self.temporary.cleanup)
+
+    def login(self, name, dsn):
+        (self.folder / name).write_text(dsn + '\n')
+        (self.folder / name).chmod(0o600)
 
     def write_settings(self, network='testnet', commit=COMMIT, **changes):
         text = SETTINGS.format(commit=commit, network=network)
@@ -105,7 +108,8 @@ class SetupToolTests(unittest.TestCase):
         self.assertEqual(self.env('network.env'), {'TIG_API_URL': 'https://testnet-api.tig.foundation', 'CHAIN_ID': '84532',
             'TIG_TOKEN': '0x3366feee9bbe5b830df9e1fa743828732b13959a', 'CUSTODY_POLL_SECONDS': '5',
             'CUSTODY_BATCH_SIZE': '200', 'CUSTODY_RPC_INTERVAL_SECONDS': '0.5'})
-        self.assertEqual(self.env('owner.env')['OPENPOOL_DATABASE_DSN'], 'postgresql://openpool_owner:pw1@db:5432/openpool')
+        for name in ('owner.env', 'runtime.env', 'collector.env'):
+            self.assertEqual(self.env(name)['OPENPOOL_DATABASE_DSN'], 'postgresql://postgres:pw1@db:5432/openpool')
         self.assertEqual(len(self.env('runtime.env')['OPENPOOL_OPERATOR_TOKEN']), 64)
         manifest = self.read_json('release-manifest.json')
         self.assertEqual((manifest['worker']['commit'], manifest['worker']['installer_sha256'], manifest['runtime_version']),
@@ -162,8 +166,8 @@ class SetupToolTests(unittest.TestCase):
                 with self.assertRaisesRegex(self.tool.Problem, message):
                     self.run_setup()
         self.write_settings()
-        (self.folder / 'runtime-dsn').unlink()
-        with self.assertRaisesRegex(self.tool.Problem, 'runtime-dsn must hold a database login'):
+        (self.folder / 'database-dsn').unlink()
+        with self.assertRaisesRegex(self.tool.Problem, 'database-dsn must hold the database login'):
             self.run_setup()
 
     def test_the_pool_name_comes_from_the_settings_with_community_pool_by_default(self):
@@ -200,6 +204,27 @@ class SetupToolTests(unittest.TestCase):
         service['chain_id'] = 8453
         (self.folder / 'service.json').write_text(json.dumps(service))
         self.assertEqual(self.tool.check(self.settings, self.folder)[0], ['service.json is not set for testnet: run setup'])
+
+    def test_one_database_login_unless_the_tables_have_their_own(self):
+        self.run_setup()
+        self.certify()
+        self.assertEqual(self.tool.check(self.settings, self.folder)[0], [])
+        self.login('owner-dsn', 'postgresql://openpool_owner:pw2@db:5432/openpool')
+        self.assertEqual(self.tool.check(self.settings, self.folder)[0],
+                         ['owner.env names a different database login from database-dsn: run setup'])
+        self.run_setup()
+        self.assertEqual(self.env('owner.env')['OPENPOOL_DATABASE_DSN'], 'postgresql://openpool_owner:pw2@db:5432/openpool')
+        self.assertEqual(self.env('runtime.env')['OPENPOOL_DATABASE_DSN'], 'postgresql://postgres:pw1@db:5432/openpool')
+        self.assertEqual(self.tool.check(self.settings, self.folder)[0], [])
+        self.login('database-dsn', 'postgresql://postgres:changed@db:5432/openpool')
+        self.assertEqual(self.tool.check(self.settings, self.folder)[0], [
+            'runtime.env names a different database login from database-dsn: run setup',
+            'collector.env names a different database login from database-dsn: run setup'])
+        (self.folder / 'database-dsn').chmod(0o644)
+        self.assertIn('database-dsn should have permissions 600: chmod 600 database-dsn', self.tool.check(self.settings, self.folder)[0])
+        (self.folder / 'database-dsn').unlink()
+        self.assertIn(f'{self.folder / "database-dsn"} must hold the database login (postgresql://...)',
+                      self.tool.check(self.settings, self.folder)[0])
 
     def test_check_counts_what_pool_compose_found_on_the_server(self):
         self.run_setup()

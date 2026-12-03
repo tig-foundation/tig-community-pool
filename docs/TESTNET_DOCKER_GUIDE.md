@@ -7,10 +7,10 @@ It explains each step as it goes. No previous knowledge is assumed.
 
 The guide has two stages:
 
-1. **Prepare** (Steps 1–9). Install Docker, build the pool's images, write
+1. **Prepare** (Steps 1–8). Install Docker, build the pool's image, write
    your settings, and let the pool's setup command write every other
    settings file. Nothing runs yet.
-2. **Start** (Steps 10–19). Start the whole pool with one command, check
+2. **Start** (Steps 9–17). Start the whole pool with one command, check
    each part, make the one-time records that need a running pool, then switch
    the pool on for members.
 
@@ -37,32 +37,31 @@ The guide has two stages:
 | [Step 2](#step-2-install-docker-and-the-other-system-software) | Install Docker, Docker Compose, Git and a few tools |
 | [Step 3](#step-3-the-settings-folders) | Create the folders for the settings and the code |
 | [Step 4](#step-4-download-the-pools-code-and-build-its-image) | Download the pool's code, build the pool's image, and install the stack's command |
-| [Step 5](#step-5-the-databases-passwords) | Make the database's passwords and login files (testnet only) |
-| [Step 6](#step-6-the-practice-databases-image) | Write and build the practice database's image (testnet only) |
-| [Step 7](#step-7-the-pools-settings-files) | Save the TIG API key, then let setup write every other settings file |
-| [Step 8](#step-8-cloudflare-and-the-certificate) | Set up Cloudflare and save the certificate |
-| [Step 9](#step-9-the-pools-volumes-and-a-last-check) | Create the pool's volumes, and check Stage 1 |
+| [Step 5](#step-5-the-database) | Say how the pool reaches its database; on testnet, set up the practice database |
+| [Step 6](#step-6-the-pools-settings-files) | Save the TIG API key, then let setup write every other settings file |
+| [Step 7](#step-7-cloudflare-and-the-certificate) | Set up Cloudflare and save the certificate |
+| [Step 8](#step-8-the-pools-volumes-and-a-last-check) | Create the pool's volumes, and check Stage 1 |
 | **[Stage 2: start](#stage-2-start)** | |
-| [Step 10](#step-10-start-the-pool) | Work out the start heights and start everything |
-| [Step 11](#step-11-check-the-database) | Check the database's logins, tables and permissions (testnet only) |
-| [Step 12](#step-12-check-the-api) | Check the pool's API |
-| [Step 13](#step-13-check-the-public-addresses) | Check the pool on its public addresses |
-| [Step 14](#step-14-pause-new-work-and-set-a-spending-limit) | Pause new work and set the spending limit |
-| [Step 15](#step-15-check-the-collectors-and-the-coordinator) | Check the collectors and the coordinator, and the operator page |
-| [Step 16](#step-16-record-the-free-fee-credit) | Record testnet's free 10 TIG fee credit |
-| [Step 17](#step-17-give-the-pool-wallet-test-eth-for-gas) | Send the pool wallet test ETH for gas and record it |
-| [Step 18](#step-18-open-the-pool-to-members-money) | Switch on member deposits and withdrawals |
-| [Step 19](#step-19-switch-on-submissions-and-new-work) | Switch on submissions and new work |
+| [Step 9](#step-9-start-the-pool) | Work out the start heights and start everything |
+| [Step 10](#step-10-check-the-api) | Check the pool's API |
+| [Step 11](#step-11-check-the-public-addresses) | Check the pool on its public addresses |
+| [Step 12](#step-12-pause-new-work-and-set-a-spending-limit) | Pause new work and set the spending limit |
+| [Step 13](#step-13-check-the-collectors-and-the-coordinator) | Check the collectors and the coordinator, and the operator page |
+| [Step 14](#step-14-record-the-free-fee-credit) | Record testnet's free 10 TIG fee credit |
+| [Step 15](#step-15-give-the-pool-wallet-test-eth-for-gas) | Send the pool wallet test ETH for gas and record it |
+| [Step 16](#step-16-open-the-pool-to-members-money) | Switch on member deposits and withdrawals |
+| [Step 17](#step-17-switch-on-submissions-and-new-work) | Switch on submissions and new work |
 | [Looking after the stack](#looking-after-the-stack) | Everyday commands: status, logs, restarts, settings |
-| [Step 20](#step-20-upgrade-to-a-new-release) | Install a new pool and worker release, with a way back |
+| [Step 18](#step-18-upgrade-to-a-new-release) | Install a new pool and worker release, with a way back |
 
 **Shaded command blocks.** Command blocks with a light red background and a
 "Testnet only" label are only for this guide's practice setup: the practice
-database (Steps 5, 6 and 11) and testnet's free fee credit (Step 16). A
+database (Step 5 and its page) and testnet's free fee credit (Step 14). A
 production pool doesn't run them. Every other block is also part of a
 production setup, sometimes with mainnet values instead of testnet ones.
 (GitHub can't shade code blocks. There, look for the red "Testnet only" boxes
-at the top of Steps 5, 6 and 11; Step 16's credit exists only on testnet.)
+in Step 5 and on the practice database's page; Step 14's credit exists only
+on testnet.)
 
 ## What "testnet" means, and why start there
 
@@ -109,15 +108,16 @@ The test TIG token reports 18 decimal places, the same as real TIG.
 > Stage 1 of this guide doesn't depend on TIG testnet. But the pool refuses
 > to do any work while TIG's newest block is more than a few minutes old, so
 > while testnet is stalled the pool will install but will not run benchmarks.
-> [Step 16](#step-16-record-the-free-fee-credit) shows how to check.
+> [Step 14](#step-14-record-the-free-fee-credit) shows how to check.
 
 ## How the pool runs in Docker
 
 A **container** is a program packed together with everything it needs
 (Python, the pool's add-ons, the pool's code) and run in its own sealed-off
 space on the server. The package it is started from is an **image**. This
-guide builds two images itself: one for the pool, from the release's code,
-and one for the practice database. nginx comes as a ready-made image.
+guide builds one image itself, the pool's, from the release's code. nginx
+and, on testnet, the practice database (PostgreSQL) come as ready-made
+images.
 
 **Docker Compose** starts and stops a group of containers together, as a
 **stack**, from one file that describes them all. The release brings that
@@ -129,11 +129,10 @@ stack:
 |---|---|---|
 | `db` | The practice database (**testnet only**) | All the time |
 | `init` | Creates and updates the database's tables, and opens the pool's accounts | Once per start, then stops |
-| `db-grants` | Sets what each database login may do (**testnet only**) | Once per start, then stops |
 | `web-assets` | Copies the website's style and script files to where nginx serves them | Once per start, then stops |
 | `api` | The **API**, the pool's main program: the website, members' workers and the operator page | All the time |
 | `nginx` | The web server that takes visitors' connections from Cloudflare and passes them to the API | All the time |
-| `blocks`, `reports`, `funding`, `custody` | The four **collectors**, which read from TIG and Base Sepolia (Step 15 says what each reads) | All the time |
+| `blocks`, `reports`, `funding`, `custody` | The four **collectors**, which read from TIG and Base Sepolia (Step 13 says what each reads) | All the time |
 | `coordinator` | Creates benchmarks, hands them to members and submits them to TIG | All the time |
 
 One command starts them all in the right order: the database first, then the
@@ -147,7 +146,7 @@ and 2 GB between them, slowing down from about 1.75 GB, with no swap. It is
 the same budget as a pool installed without Docker, kept in the same file,
 `openpool.slice`, which systemd (the server's service manager) enforces; the
 stack places each of the pool's containers inside it. `pool-compose` installs
-that file from the release before anything starts (Step 7). nginx and the
+that file from the release before anything starts (Step 6). nginx and the
 practice database stay outside it, so a busy pool can't slow down either;
 the practice database has its own limit of 2 cores and 2 GB.
 
@@ -158,11 +157,11 @@ yourself lives in folders on the server; each container is given
 | Folder | Holds |
 |---|---|
 | `/root/openpool-deploy.env` | Your settings (Step 1). Docker Compose reads it too |
-| `/etc/openpool/` | The settings files, passwords, certificate and nginx's settings. The pool's setup command writes most of them (Step 7) |
+| `/etc/openpool/` | The settings files, passwords, certificate and nginx's settings. The pool's setup command writes most of them (Step 6) |
 | `/opt/openpool/` | The pool's code and the files the images are built from |
 
 What the pool writes itself lives in **volumes**: storage areas Docker looks
-after, kept in `/var/lib/docker/volumes/`. You create them once, in Step 9.
+after, kept in `/var/lib/docker/volumes/`. You create them once, in Step 8.
 After that, Docker Compose only uses them: it never deletes them, and it
 refuses to start the pool if one is missing, rather than quietly starting on
 a new, empty one. They stay when containers are replaced:
@@ -171,7 +170,7 @@ a new, empty one. They stay when containers are replaced:
 |---|---|
 | `openpool_db-data` | The practice database's files (**testnet only**) |
 | `openpool_spool-blocks`, `…_spool-reports`, `…_spool-funding`, `…_spool-custody` | Each collector's **spool**: a raw copy of everything it reads from TIG and Base Sepolia, saved before it goes into the database |
-| `openpool_spool-starter-credit` | The evidence for testnet's free fee credit (Step 16) |
+| `openpool_spool-starter-credit` | The evidence for testnet's free fee credit (Step 14) |
 | `openpool_web` | The website's style and script files, every release's |
 
 The pool's image has its own account, `openpool`, which every pool program
@@ -187,9 +186,9 @@ that uses it.
 | Thing | What it is | Needed from |
 |---|---|---|
 | A server running **Ubuntu 24.04 or 26.04** that you can log in to as root (the administrator account) | The computer the pool runs on. See the requirements below | Step 2 |
-| A domain name managed in **Cloudflare** | The web address the pool will have, for example `testpool.example.org`. Cloudflare is a service that sits in front of the server and handles the secure (HTTPS) connection | Step 8 |
+| A domain name managed in **Cloudflare** | The web address the pool will have, for example `testpool.example.org`. Cloudflare is a service that sits in front of the server and handles the secure (HTTPS) connection | Step 7 |
 | **MetaMask** in your browser | A wallet: a browser add-on that holds the private keys for blockchain accounts and signs transfers | Step 1 |
-| Free test ETH on Base Sepolia | Practice ETH to pay transfer fees on Base Sepolia, from a "faucet" (a website that hands out test coins) | Step 17 |
+| Free test ETH on Base Sepolia | Practice ETH to pay transfer fees on Base Sepolia, from a "faucet" (a website that hands out test coins) | Step 15 |
 
 ### Server requirements
 
@@ -219,10 +218,10 @@ needs both.
 
 | What | In this guide | For production |
 |---|---|---|
-| **The database** | A container in the stack ([Steps 5, 6 and 11](#step-6-the-practice-databases-image)), testnet only | A database run to production standards, for example by a commercial PostgreSQL provider. See the caution box in Step 6 |
+| **The database** | A container in the stack ([Step 5](#step-5-the-database)), testnet only | A database run to production standards, for example by a commercial PostgreSQL provider. See the caution box in Step 5 |
 | **Backups and a second server** | Not covered | A separate server in another location that keeps backups and can take over. A second folder on the same server doesn't count. See `BACKUP_OPERATIONS.md` |
 | **Server security** | Not covered | A firewall, locked-down SSH, and a safe, encrypted copy of the pool's passwords and keys kept somewhere other than the server |
-| **Cloudflare and its certificate** | Set up by hand ([Step 8](#step-8-cloudflare-and-the-certificate)) | The same, plus a reminder to replace the certificate before it expires, since nothing renews it automatically |
+| **Cloudflare and its certificate** | Set up by hand ([Step 7](#step-7-cloudflare-and-the-certificate)) | The same, plus a reminder to replace the certificate before it expires, since nothing renews it automatically |
 
 **Choices the repository leaves open:**
 
@@ -240,7 +239,7 @@ full list is in [ROADMAP.md](ROADMAP.md).
 
 ## Stage 1: prepare
 
-Steps 1–9 install the software, build the images and write every file the
+Steps 1–8 install the software, build the pool's image and write every file the
 pool reads. None of the pool's programs runs during this stage, so a mistake
 here costs nothing: correct the file and carry on. Do the steps in order.
 
@@ -248,10 +247,10 @@ here costs nothing: correct the file and carry on. Do the steps in order.
 
 Everything you choose yourself goes into one small settings file,
 `/root/openpool-deploy.env`, before anything is installed. Later steps read
-it, so you only type each value once, and the pool's setup command (Step 7)
+it, so you only type each value once, and the pool's setup command (Step 6)
 writes every other settings file from it. Two later steps also add lines to
 it themselves, for values they work out: the release's commit in Step 4, and
-the two start heights in Step 10. You don't edit those.
+the two start heights in Step 9. You don't edit those.
 
 **1. The release.** The pool and worker versions to install are picked by
 **release tag**: a fixed name the developers gave to a tested version, so
@@ -271,7 +270,7 @@ domain is `example.org`:
 | Website | `testpool.example.org` |
 | API | `testpool-api.example.org` |
 
-You don't have to set anything up in Cloudflare yet; that comes in Step 8.
+You don't have to set anything up in Cloudflare yet; that comes in Step 7.
 Only pick the names now.
 
 **3. The pool wallet.** The pool needs its own blockchain account (a
@@ -299,7 +298,7 @@ In MetaMask (Browser):
 3. If MetaMask offers to upgrade it to a **"smart account"**, say no. The
    pool only works with an ordinary account; it refuses to start its wallet
    records if the account has been upgraded.
-4. Don't send anything to it yet. Funding the wallet is covered in Step 17.
+4. Don't send anything to it yet. Funding the wallet is covered in Step 15.
 
 **4. Your operator name.** A name of your choosing that the pool writes into
 its records whenever you make an operator decision, for example
@@ -342,11 +341,11 @@ EXTRA_COMPOSE_FILE=/opt/openpool/testnet-db/compose.testnet-db.yml
 | `POOL_WALLET` | The pool wallet, in lower case (item 3) |
 | `OPERATOR` | Your operator name (item 4) |
 | `OPENING_REASON` | The note for the opening balance (item 5) |
-| `POOL_NAME` | The pool's name as visitors see it: on the website, and in the messages members sign with their wallet. Keep `Community Pool`, or choose your own: up to 40 letters, digits, spaces and `. , ' ( ) -`. You can change it later: edit this line, run setup (Step 7) and restart the API |
+| `POOL_NAME` | The pool's name as visitors see it: on the website, and in the messages members sign with their wallet. Keep `Community Pool`, or choose your own: up to 40 letters, digits, spaces and `. , ' ( ) -`. You can change it later: edit this line, run setup (Step 6) and restart the API |
 | `NETWORK` | `testnet` or `mainnet`. Setup fills in that network's addresses, chain ID and token everywhere they're needed |
 | `RUNTIME_VERSION` | The TIG runtime version, explained below |
 | `POOL_CONFIG_DIR` | The settings folder (Step 3) |
-| `EXTRA_COMPOSE_FILE` | **Testnet only**: the practice database's stack file (Step 6). A production pool leaves this line out |
+| `EXTRA_COMPOSE_FILE` | **Testnet only**: the practice database's stack file (Step 5). A production pool leaves this line out |
 
 Don't use `#`, `&`, `$`, `"` or `\` inside `OPERATOR` or `OPENING_REASON`:
 setup refuses them, because these values are copied into other files where
@@ -377,7 +376,7 @@ satisfiability and the neural-net optimizer are set far in the future.
 **6. The TIG API key.** This is the password the pool's coordinator uses to
 submit benchmarks to TIG in the pool wallet's name. TIG gives one to every
 wallet that connects to its dashboard. Nothing uses it until submissions are
-switched on in Step 19, but it's fetched in the browser like the wallet, so
+switched on in Step 17, but it's fetched in the browser like the wallet, so
 get it now.
 
 In the browser:
@@ -388,11 +387,11 @@ In the browser:
    fine. Don't approve any transaction.
 3. Copy the API key with the copy icon next to it and put it in your
    password manager. Treat it like a password: anyone who has it can submit
-   benchmarks as your pool. It goes into its own file in Step 7, **not**
+   benchmarks as your pool. It goes into its own file in Step 6, **not**
    into `/root/openpool-deploy.env`.
 
 Connecting also gives the pool wallet testnet's free 10 TIG fee credit,
-which the pool records in Step 16. Until then, **don't top up** the fee
+which the pool records in Step 14. Until then, **don't top up** the fee
 balance on TIG's dashboard (the **Top-Up TIG** / **Burn Tokens** buttons).
 
 **Check:**
@@ -436,8 +435,8 @@ creates the folders for what you write yourself:
 - `/etc/openpool` for the settings and passwords, which only root
   can open. Docker gives each container just the files it needs. `tls/` will
   hold the certificate, and `nginx/` nginx's settings;
-- `/opt/openpool` for the pool's code and the practice database's
-  image files.
+- `/opt/openpool` for the pool's code and, on testnet, the practice
+  database's stack file.
 
 ```sh
 install -d -m 0700 /etc/openpool /etc/openpool/tls
@@ -475,7 +474,7 @@ the stack file the pool runs from.
 
 The release also brings the stack's own command, **`pool-compose`**, which
 the block copies to `/usr/local/sbin/`. The rest of this guide uses it for
-everything: `pool-compose setup` writes the settings files (Step 7), and
+everything: `pool-compose setup` writes the settings files (Step 6), and
 every other use, such as `pool-compose up -d` or `pool-compose logs api`, is
 a Docker Compose command. It adds what every one of those needs: your
 settings file, the release's stack file, and on testnet the practice
@@ -505,7 +504,7 @@ no such file`, the pool tag is a release from before the Docker setup (see
 the note at the top of this guide).
 
 The worker's code isn't downloaded: members' computers fetch it from GitHub
-themselves, and setup (Step 7) fetches the one file the pool needs from it.
+themselves, and setup (Step 6) fetches the one file the pool needs from it.
 
 **Check.** The settings file now ends with the commit, the image knows its
 own commit, the pool's add-ons load inside it, and the stack's command is in
@@ -522,471 +521,101 @@ command -v pool-compose
 Expected: `POOL_COMMIT=` followed by the commit, the same commit again,
 `add-ons ok`, then `/usr/local/sbin/pool-compose`.
 
-## Step 5: the database's passwords
+## Step 5: the database
+
+The pool keeps all its records in a **PostgreSQL** database, version 18:
+member accounts and balances, collateral holds, benchmarks, everything it has
+read from TIG and Base Sepolia, and the ledger of every money movement. It
+needs an empty database for them and a login that may create tables in it.
+The pool creates its tables itself when it first starts (Step 9).
+
+**How the pool reaches its database.** The stack needs one thing from the
+database: a line saying where it is and how to log in. It is called a
+**DSN** ("data source name") and has this form:
+
+```text
+postgresql://login:password@host:5432/database
+```
+
+It goes into one file, `/etc/openpool/database-dsn`, which only root can
+read. Setup (Step 6) copies it into the settings of the programs that use
+it, so nothing else needs the password.
+
+If your database gives changes to the tables a login of its own, put that
+login's DSN in `/etc/openpool/owner-dsn` as well. The `init` job, which
+creates and updates the tables, then uses it, and the pool's programs use
+`database-dsn`. Their login then needs permission to use every table, which
+the release's `deploy/templates/grant-runtime-observer-privileges.sql`
+grants; the [deployment notes](MAINNET_DEPLOYMENT.md) describe this setup.
+Without `owner-dsn`, one login does both.
+
+### On testnet: the practice database
+
+A practice pool can run its database inside the stack. Follow
+[the practice database page](TESTNET_PRACTICE_DATABASE.md): it makes the
+database's password, writes `database-dsn` for you, and adds the database to
+the stack. It takes a few minutes and ends with its own check; then carry
+on with Step 6.
 
 > [!CAUTION]
-> **Testnet only:** these passwords are for the practice database that
-> Step 6 builds. A production pool's database is set up by its operator
-> ([why](#step-6-the-practice-databases-image)). It plugs into the pool
-> through the same files described below: write the three DSN files by hand,
-> in the same form, with the login details your database gives you.
+> **The practice database is for testnet only.** It runs on the same server
+> as the pool, with no backups, replication or monitoring. A production
+> pool's database is its ledger of members' money and needs to be run to
+> production standards; the repository deliberately leaves how to the
+> operator. For example, a commercial provider such as
+> [Tiger Data](https://www.tigerdata.com/) runs PostgreSQL 18 for you. See the
+> [deployment notes](MAINNET_DEPLOYMENT.md) and the
+> [backup design](BACKUP_OPERATIONS.md).
 
-The pool keeps all its records in a **database**. The database has an
-administrator account and three **logins** for the pool (PostgreSQL calls
-them **roles**), each with its own password and its own job:
+### With your own database
 
-| Login | Used by | Allowed to |
-|---|---|---|
-| `openpool_owner` | The `init` job, and you, when setting up or upgrading | Create and change the database's tables. It owns the database |
-| `openpool_runtime` | The pool's six programs, all day | Read and write records, but not change the tables' layout or rewrite history |
-| `openpool_observer` | Health checks and the report replay tool | Read records, and record reports the pool has already saved. None of the six programs uses it |
+Add your database's DSN as the only line of `/etc/openpool/database-dsn` (a
+new file), then make it readable by root only:
 
-Splitting them up means the pool's everyday programs can't damage the
-database's structure, even if one of them misbehaves.
-
-This step makes all four passwords at random, before the database exists.
-The practice database reads them from these files the first time it starts.
-Each goes into its own file in `/etc/openpool/` that only root
-can read:
-
-| File | Holds |
-|---|---|
-| `postgres-superuser-password` | The administrator's password |
-| `owner-password`, `runtime-password`, `observer-password` | The three logins' passwords |
-| `owner-dsn`, `runtime-dsn`, `observer-dsn` | The same three passwords, each written into a **DSN** |
-
-A **DSN** ("data source name") is one line with everything a program needs to
-connect to the database, in the form
-`postgresql://login:password@db:5432/openpool`. `db` is the
-practice database's name inside the stack; the pool's containers find it by
-that name. Setup (Step 7) copies the DSNs into the pool's settings, so you
-never type a password yourself.
-
-<!-- testnet-only -->
 ```sh
-E=/etc/openpool
-umask 077
-for name in postgres-superuser owner runtime observer; do
-  openssl rand -hex 24 > $E/$name-password
-done
-for name in owner runtime observer; do
-  echo "postgresql://openpool_$name:$(cat $E/$name-password)@db:5432/openpool" > $E/$name-dsn
-done
-umask 022
+chmod 0600 /etc/openpool/database-dsn
 ```
 
-`umask 077` makes the files created in between readable by root only;
-`umask 022` sets it back.
+Then leave out the `EXTRA_COMPOSE_FILE` line from your settings file
+(Step 1): that line only adds the practice database.
 
-Run this block **once**. Running it again makes new passwords. That does no
-harm before the pool's first start (Step 10), as long as you run setup
-(Step 7) again afterwards, so the settings files get the new logins. Once
-the pool has started, the database has the old passwords, so don't run it
-again then.
+**Check.** The file is readable by root only, and names the database you
+expect:
 
-**Check.** Seven files, all readable by root only, and the DSNs point at the
-database in the stack:
-
-<!-- testnet-only -->
 ```sh
-ls -l /etc/openpool/*-password /etc/openpool/*-dsn
-cut -d@ -f2 /etc/openpool/runtime-dsn
+ls -l /etc/openpool/database-dsn
+cut -d@ -f2 /etc/openpool/database-dsn
 ```
 
-Expected:
+Expected: `-rw------- 1 root root ... /etc/openpool/database-dsn`, then
+your database's host, port and name, for example
+`pool-db.example.org:5432/openpool`.
 
-```
--rw------- 1 root root ... /etc/openpool/observer-dsn
--rw------- 1 root root ... /etc/openpool/observer-password
--rw------- 1 root root ... /etc/openpool/owner-dsn
--rw------- 1 root root ... /etc/openpool/owner-password
--rw------- 1 root root ... /etc/openpool/postgres-superuser-password
--rw------- 1 root root ... /etc/openpool/runtime-dsn
--rw------- 1 root root ... /etc/openpool/runtime-password
-db:5432/openpool
-```
-
-## Step 6: the practice database's image
-
-> [!CAUTION]
-> **Testnet only. Never use Steps 5, 6 and 11, or this image, for a
-> production pool.**
->
-> This runs the database in a container on the same server as the pool. That
-> is fine for a practice pool with nothing of value in it. It is **not** a
-> production setup: the pool's database is its ledger of members' money, and
-> a production pool needs a database run to production standards (backups
-> you can restore, replication to a second location, monitoring, security
-> updates and support). The repository deliberately doesn't ship a database
-> setup for mainnet, and leaves how PostgreSQL is hosted to the operator
-> ([deployment notes](MAINNET_DEPLOYMENT.md)).
->
-> For production, use a commercial provider that runs PostgreSQL for you, for
-> example [Tiger Data](https://www.tigerdata.com/) (Tiger Cloud, which runs
-> PostgreSQL 18). A production pool still needs the same three logins, tables
-> and permissions this image sets up, but set up on that database using the
-> provider's own tools and procedures. Check with the provider that it
-> supports what the pool's [backup design](BACKUP_OPERATIONS.md) relies on,
-> such as a dedicated replication login. A production stack leaves out the
-> testnet-only file from this step, and the pool reaches the database at the
-> address in its DSN files.
-
-The pool keeps all its records in its database: member accounts and
-balances, collateral holds, benchmarks, everything it has read from TIG and
-Base Sepolia, and the ledger of every money movement. The database program is
-**PostgreSQL** (often just "Postgres"), version 18.4.
-
-This step writes the files for a practice database image, built on top of
-the official PostgreSQL image, and builds it. Compared with plain PostgreSQL,
-the image:
-
-- **refuses to start unless the chain ID is 84532** (Base Sepolia), so it
-  can't end up in a mainnet stack by mistake;
-- on its **very first start**, while its data folder is still empty, creates
-  the pool's database and its three logins, with the passwords from Step 5;
-- has a command, `apply-testnet-grants`, which the `db-grants` job runs on
-  every start after the tables are updated. It sets what each login may do.
-
-Its data is kept in a Docker volume, `openpool_db-data`, so it survives
-the container being restarted or replaced.
-
-All the files go into one folder; create it first:
-
-<!-- testnet-only -->
-```sh
-install -d -m 0755 /opt/openpool/testnet-db
-```
-
-### Part 1: the image's files
-
-Create each of these files in `/opt/openpool/testnet-db/`, with
-the contents shown.
-
-`Dockerfile`, the recipe for the image. It takes one file from the pool's
-image of the same commit: the release's own permission file, so the
-permissions always match that release's tables.
-
-<!-- testnet-only -->
-```dockerfile
-# =============================================================================
-#  TESTNET ONLY. NEVER USE THIS IMAGE FOR A PRODUCTION (MAINNET) POOL.
-# =============================================================================
-#
-# A practice PostgreSQL for a testnet pool's compose stack. It runs on the
-# same server as the pool, with no backups, replication, monitoring or
-# support. A production pool's database is its ledger of members' money: its
-# operator sets it up to production standards, for example with a commercial
-# PostgreSQL provider, and points the pool's DSN files at it.
-#
-# On top of the official PostgreSQL 18.4 image, this image:
-#   - refuses to start unless CHAIN_ID is 84532 (Base Sepolia, testnet);
-#   - on its very first start, creates the pool's database and its three
-#     logins, with the passwords from the mounted password files;
-#   - provides `apply-testnet-grants`, run by a one-off job after the pool's
-#     migrations, which sets what each login may do.
-#
-# Build it after the pool image, from this folder:
-#   docker build --build-arg POOL_COMMIT=<full commit> -t openpool-testnet-db:<commit> .
-
-# The release's own grant file comes from the pool image of the same commit,
-# so the permissions always match that release's tables.
-ARG POOL_COMMIT
-FROM openpool:${POOL_COMMIT} AS release
-
-FROM postgres:18.4-trixie@sha256:a02db8cac496f15b094798a38254f14d6e00741f709360e5e00bb6668ea31636
-ARG POOL_COMMIT
-LABEL org.opencontainers.image.title="Community Pool TESTNET practice database" \
-      org.opencontainers.image.description="TESTNET ONLY. Never use for a production pool." \
-      org.opencontainers.image.revision=${POOL_COMMIT}
-
-COPY logins.sql base-grants.sql /usr/local/share/openpool-testnet/
-COPY --from=release /opt/openpool/releases/${POOL_COMMIT}/deploy/templates/grant-runtime-observer-privileges.sql \
-     /usr/local/share/openpool-testnet/
-COPY --chmod=0755 testnet-entrypoint.sh apply-testnet-grants /usr/local/bin/
-COPY --chmod=0755 10-pool-logins.sh /docker-entrypoint-initdb.d/
-
-ENTRYPOINT ["testnet-entrypoint.sh"]
-CMD ["postgres"]
-```
-
-`testnet-entrypoint.sh`, which runs first every time the database starts:
-
-<!-- testnet-only -->
-```sh
-#!/bin/sh
-# TESTNET ONLY: the practice database's entrypoint. Never for production.
-#
-# Checks this is a testnet stack, reads the three login passwords while still
-# root (the official entrypoint then switches to the postgres account, which
-# can't read the root-only password files), and hands over to the official
-# entrypoint. On the first start that runs /docker-entrypoint-initdb.d/.
-set -eu
-
-echo '*** TESTNET PRACTICE DATABASE. NOT FOR PRODUCTION: no backups, replication or monitoring. ***' >&2
-
-if [ "${CHAIN_ID:-}" != 84532 ]; then
-    echo "refusing to start: CHAIN_ID is '${CHAIN_ID:-}', not 84532 (Base Sepolia). This database is for testnet only." >&2
-    exit 1
-fi
-
-if [ "$(id -u)" = 0 ]; then
-    for name in owner runtime observer; do
-        if [ ! -s "/run/secrets/$name-password" ]; then
-            echo "refusing to start: /run/secrets/$name-password is missing or empty" >&2
-            exit 1
-        fi
-    done
-    POOL_OWNER_PASSWORD=$(cat /run/secrets/owner-password)
-    POOL_RUNTIME_PASSWORD=$(cat /run/secrets/runtime-password)
-    POOL_OBSERVER_PASSWORD=$(cat /run/secrets/observer-password)
-    export POOL_OWNER_PASSWORD POOL_RUNTIME_PASSWORD POOL_OBSERVER_PASSWORD
-fi
-
-exec docker-entrypoint.sh "$@"
-```
-
-`10-pool-logins.sh`, which runs only on the very first start:
-
-<!-- testnet-only -->
-```sh
-#!/bin/sh
-# TESTNET ONLY. Runs once, on the practice database's first start (empty data
-# folder): creates the pool's database and its three logins. The passwords
-# were read from the password files by testnet-entrypoint.sh.
-set -eu
-psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname postgres \
-    -v owner_password="$POOL_OWNER_PASSWORD" \
-    -v runtime_password="$POOL_RUNTIME_PASSWORD" \
-    -v observer_password="$POOL_OBSERVER_PASSWORD" \
-    -f /usr/local/share/openpool-testnet/logins.sql
-```
-
-`logins.sql`, the database and its three logins. `:'owner_password'` and the
-others are blanks, which `10-pool-logins.sh` fills in with the passwords, so
-no password is written in this file:
-
-<!-- testnet-only -->
-```sql
--- TESTNET ONLY. The pool's database and its three logins; passwords are filled in by 10-pool-logins.sh.
-CREATE ROLE openpool_owner    LOGIN PASSWORD :'owner_password';
-CREATE ROLE openpool_runtime  LOGIN PASSWORD :'runtime_password';
-CREATE ROLE openpool_observer LOGIN PASSWORD :'observer_password';
-CREATE DATABASE openpool OWNER openpool_owner;
-REVOKE ALL ON DATABASE openpool FROM PUBLIC;
-GRANT CONNECT ON DATABASE openpool TO openpool_runtime, openpool_observer;
-```
-
-`base-grants.sql`, what the everyday login (`openpool_runtime`) and the
-observer login (`openpool_observer`) may do with the older tables. The newer
-ones are covered by the release's own permission file, applied straight
-after it. Some records, like the pool's spending limits and the list of
-applied migrations, can be read by the programs but only changed by the
-owner:
-
-<!-- testnet-only -->
-```sql
--- TESTNET ONLY. Base permissions for the pool's logins.
-GRANT USAGE ON SCHEMA openpool TO openpool_runtime, openpool_observer;
-GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA openpool TO openpool_runtime, openpool_observer;
-GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA openpool TO openpool_runtime, openpool_observer;
--- Owner-only records; services may read them.
-REVOKE INSERT, UPDATE, DELETE ON TABLE
-    openpool.schema_migrations, openpool.pilot_limits, openpool.pilot_phases,
-    openpool.observation_gap_waivers, openpool.missing_block_policies,
-    openpool.retention_floors, openpool.retention_runs,
-    openpool.protocol_opening_credits, openpool.mainnet_protocol_opening_credits
-  FROM openpool_runtime, openpool_observer;
--- Tables from migration 018 on get exactly what the release's grant file gives them.
-REVOKE ALL ON TABLE
-    openpool.chunk_last_ref, openpool.reservation_binaries, openpool.compact_block_copies,
-    openpool.verified_binaries, openpool.reference_captures, openpool.spending_caps
-  FROM openpool_runtime, openpool_observer;
-REVOKE UPDATE, DELETE ON TABLE openpool.runtime_images FROM openpool_runtime, openpool_observer;
-REVOKE INSERT ON TABLE openpool.runtime_images FROM openpool_observer;
-```
-
-`apply-testnet-grants`, the command the `db-grants` job runs. It logs in as
-the owner, with the DSN from `owner.env`:
-
-<!-- testnet-only -->
-```sh
-#!/bin/sh
-# TESTNET ONLY. Sets what the pool's everyday and observer logins may do with
-# each table: the base list, then the release's own grant file. Run as the
-# database owner (OPENPOOL_DATABASE_DSN from owner.env) after the migrations,
-# and again after each upgrade. Safe to repeat.
-set -eu
-
-if [ "${CHAIN_ID:-}" != 84532 ]; then
-    echo "refusing: CHAIN_ID is '${CHAIN_ID:-}', not 84532 (Base Sepolia). This is for testnet only." >&2
-    exit 1
-fi
-dsn=${OPENPOOL_DATABASE_DSN:?OPENPOOL_DATABASE_DSN must name the database owner login}
-
-# Split postgresql://login:password@host:port/database into libpq's own
-# variables, so the password never appears on a command line (visible in ps).
-rest=${dsn#postgresql://}
-credentials=${rest%%@*}
-location=${rest#*@}
-address=${location%%/*}
-PGUSER=${credentials%%:*}
-PGPASSWORD=${credentials#*:}
-PGHOST=${address%%:*}
-PGPORT=${address##*:}
-PGDATABASE=${location#*/}
-export PGUSER PGPASSWORD PGHOST PGPORT PGDATABASE
-
-share=/usr/local/share/openpool-testnet
-psql -v ON_ERROR_STOP=1 --quiet -f "$share/base-grants.sql" -f "$share/grant-runtime-observer-privileges.sql"
-echo "testnet permissions applied"
-```
-
-### Part 2: add the database to the stack
-
-This file adds the practice database and the `db-grants` job to the stack,
-and makes the pool's programs wait until the permissions are set. Create
-`/opt/openpool/testnet-db/compose.testnet-db.yml` with this in it:
-
-<!-- testnet-only -->
-```yaml
-# =============================================================================
-#  TESTNET ONLY: a practice PostgreSQL inside the stack. Never for production.
-# =============================================================================
-# Added with a second -f. A production pool leaves this file out and points
-# its DSN files at the database its operator runs.
-
-x-testnet-db: &testnet-db
-  image: openpool-testnet-db:${POOL_COMMIT:?POOL_COMMIT is not set}
-  environment:
-    CHAIN_ID: ${CHAIN_ID:?CHAIN_ID is not set}   # the image refuses anything but 84532
-
-services:
-  # The database. On its first start (empty data folder) it creates the pool's
-  # database and three logins from the password files. Its image is built
-  # beforehand from the testnet-db folder, like the pool image.
-  db:
-    <<: *testnet-db
-    environment:
-      CHAIN_ID: ${CHAIN_ID}
-      POSTGRES_PASSWORD_FILE: /run/secrets/postgres-password
-    volumes:
-      - db-data:/var/lib/postgresql
-      - ${POOL_CONFIG_DIR}/postgres-superuser-password:/run/secrets/postgres-password:ro
-      - ${POOL_CONFIG_DIR}/owner-password:/run/secrets/owner-password:ro
-      - ${POOL_CONFIG_DIR}/runtime-password:/run/secrets/runtime-password:ro
-      - ${POOL_CONFIG_DIR}/observer-password:/run/secrets/observer-password:ro
-    shm_size: 256m
-    cpus: 2
-    mem_limit: 2g
-    memswap_limit: 2g
-    stop_grace_period: 60s
-    restart: unless-stopped
-    # No ports: only the stack's own containers can reach it, by the name "db".
-    healthcheck:
-      # Over TCP on purpose: during its first start PostgreSQL runs a
-      # temporary socket-only server while it creates the logins, which
-      # mustn't count as ready.
-      test: [CMD, pg_isready, -h, 127.0.0.1, -U, postgres]
-      interval: 5s
-      timeout: 5s
-      retries: 30
-
-  # One-off job after the migrations: what each login may do with each table.
-  db-grants:
-    <<: *testnet-db
-    entrypoint: [apply-testnet-grants]
-    env_file: ${POOL_CONFIG_DIR}/owner.env
-    restart: "no"
-    depends_on:
-      init:
-        condition: service_completed_successfully
-
-  # The migrations wait for the database; the pool's programs wait for the
-  # permissions (added to what the main file already says).
-  init:
-    depends_on:
-      db:
-        condition: service_healthy
-  api:
-    depends_on: &after-grants
-      db-grants:
-        condition: service_completed_successfully
-  blocks:
-    depends_on: *after-grants
-  reports:
-    depends_on: *after-grants
-  funding:
-    depends_on: *after-grants
-  custody:
-    depends_on: *after-grants
-  coordinator:
-    depends_on: *after-grants
-
-# The practice database's files. Created once by the operator; compose never
-# deletes it, and refuses to start if it is missing.
-volumes:
-  db-data:
-    external: true
-    name: openpool_db-data
-```
-
-The database has no port on the server at all: only the stack's own
-containers can reach it.
-
-### Part 3: build the image
-
-Build it from the folder, named after the same commit as the pool's image.
-Docker downloads the PostgreSQL image the first time. The build may print a
-warning, `InvalidDefaultArgInFrom`, about the `FROM openpool:${POOL_COMMIT}`
-line. It is harmless: the command always gives that commit.
-
-<!-- testnet-only -->
-```sh
-. /root/openpool-deploy.env
-docker build --build-arg POOL_COMMIT="$POOL_COMMIT" -t "openpool-testnet-db:$POOL_COMMIT" /opt/openpool/testnet-db
-```
-
-**Check.** The image exists, and refuses to start with mainnet's chain ID:
-
-<!-- testnet-only -->
-```sh
-. /root/openpool-deploy.env
-docker image ls "openpool-testnet-db:$POOL_COMMIT" --format '{{.Repository}}:{{.Tag}}'
-docker run --rm -e CHAIN_ID=8453 "openpool-testnet-db:$POOL_COMMIT"
-```
-
-Expected: the image's name, then
-
-```
-*** TESTNET PRACTICE DATABASE. NOT FOR PRODUCTION: no backups, replication or monitoring. ***
-refusing to start: CHAIN_ID is '8453', not 84532 (Base Sepolia). This database is for testnet only.
-```
-
-## Step 7: the pool's settings files
+## Step 6: the pool's settings files
 
 The pool's programs read a handful of settings files in
 `/etc/openpool/`. You write one of them yourself, the one with the
 TIG API key. The pool's **setup command** writes all the others from your
-settings file (Step 1) and the database login files (Step 5):
+settings file (Step 1) and `database-dsn` (Step 5):
 
 | File | Read by | What's in it |
 |---|---|---|
 | `submission.env` | The coordinator only | The TIG API key. **You write this one** (Part 1) |
 | `service.json` | The API | Your two web addresses, the pool wallet, the network, and on/off switches (all off for now) |
 | `coordinator.json` | The coordinator, which creates benchmarks and submits them to TIG | The API address, the pool wallet, the network, and where it may download algorithms from |
-| `runtime.env` | The API | The everyday database login, and the **operator token** (see Part 2) |
-| `collector.env` | The four collectors and the coordinator | The everyday database login, and Base Sepolia's address |
-| `owner.env` | The `init` job | The owner database login |
+| `runtime.env` | The API | The database login, and the **operator token** (see Part 2) |
+| `collector.env` | The four collectors and the coordinator | The database login, and Base Sepolia's address |
+| `owner.env` | The `init` job | The login that creates and updates the tables: `owner-dsn` if you have one, otherwise the same as `database-dsn` |
 | `network.env` | `pool-compose` | The network's values that the stack's programs are started with |
 | `release-manifest.json`, `install_worker_v2.py` | The API and the coordinator | The **release manifest**: which pool and worker versions belong together, and the worker installer members download (see Part 2) |
 | `nginx/pool.conf`, `nginx/00-cloudflare-peers.conf` | nginx | nginx's settings for your two addresses, and Cloudflare's address list |
-| `tls/cloudflare-origin.key`, `tls/cloudflare-origin.csr` | nginx, and you in Step 8 | The certificate's private key, and the request you hand to Cloudflare |
+| `tls/cloudflare-origin.key`, `tls/cloudflare-origin.csr` | nginx, and you in Step 7 | The certificate's private key, and the request you hand to Cloudflare |
 
 ### Part 1: `submission.env`
 
 This file holds the TIG API key from Step 1, and only the coordinator is
 given it. Nothing is sent with it yet: the coordinator only uses the key
-once submissions are switched on in Step 19.
+once submissions are switched on in Step 17.
 
 Add this line to `/etc/openpool/submission.env` (a new file), with
 your key after the `=`:
@@ -1004,7 +633,7 @@ chmod 0600 /etc/openpool/submission.env
 ### Part 2: run setup
 
 Setup runs in a throwaway container from the pool's image. It reads your
-settings file and the database login files, and writes the files in the
+settings file and `database-dsn`, and writes the files in the
 table above. On the way it:
 
 - fills in the release's templates with your addresses, wallet and
@@ -1041,7 +670,7 @@ pool-compose setup
 Expected: `wrote      /etc/systemd/system/openpool.slice`, then one line for
 each settings file, starting `wrote`, then
 `No certificate yet. Paste this request into Cloudflare to get the origin certificate:` and the
-request itself. You don't need to copy it now; Step 8 shows it again.
+request itself. You don't need to copy it now; Step 7 shows it again.
 
 If setup stops with `setup stopped:`, the rest of the line says what's
 wrong, for example a line missing from the settings file, a wallet address
@@ -1073,7 +702,7 @@ PROBLEM: tls/cloudflare-origin.pem is missing: paste the origin certificate from
 ```
 
 The certificate is the only thing missing, and it comes from Cloudflare in
-Step 8. Any other `PROBLEM:` line says what to correct. If it also prints
+Step 7. Any other `PROBLEM:` line says what to correct. If it also prints
 `note: submission.env is missing`, Part 1 wasn't done; the pool can start
 without it, but submissions stay off until the file holds the key.
 
@@ -1087,9 +716,9 @@ rejects most of what it reads.
 
 All the on/off switches (`funds_enabled`, `work_enabled`,
 `settlement_enabled`, `submissions_enabled`, `new_work_enabled`) stay `false`
-for now. You turn them on one at a time in Steps 18 and 19.
+for now. You turn them on one at a time in Steps 16 and 17.
 
-## Step 8: Cloudflare and the certificate
+## Step 7: Cloudflare and the certificate
 
 This step puts the pool on your two web addresses. Two things sit in front of
 the API:
@@ -1099,7 +728,7 @@ the API:
   handles the padlock certificate that browsers check, and hides the server's
   own address.
 - **nginx**, the web server, runs in its own container in the stack, with
-  the settings setup wrote in Step 7. It receives those requests on the
+  the settings setup wrote in Step 6. It receives those requests on the
   server, passes the website and API requests to the API, serves the
   website's style and script files directly, and drops any connection that
   didn't come through Cloudflare.
@@ -1116,7 +745,7 @@ both onto the server. That route is
 Either way works; the first keeps the private key off Cloudflare and your
 computer.
 
-Do the parts in this order. From Part 2 until the pool starts in Step 10,
+Do the parts in this order. From Part 2 until the pool starts in Step 9,
 visiting your addresses shows a Cloudflare error page; that's expected.
 
 ### Part 1: the certificate request (server)
@@ -1124,7 +753,7 @@ visiting your addresses shows a Cloudflare error page; that's expected.
 (Skip this part if you're using
 [the alternative](#alternative-to-parts-1-and-3-let-cloudflare-make-the-key-too).)
 
-Setup saved the request it printed in Step 7. Show it again:
+Setup saved the request it printed in Step 6. Show it again:
 
 ```sh
 cat /etc/openpool/tls/cloudflare-origin.csr
@@ -1229,7 +858,7 @@ doesn't list them; nginx drops every connection that doesn't come from
 Cloudflare. The API's port (18080) listens only on the server itself, for
 the checks in this guide, and the database has no port at all.
 
-## Step 9: the pool's volumes, and a last check
+## Step 8: the pool's volumes, and a last check
 
 The pool's records live in the volumes from
 [How the pool runs in Docker](#how-the-pool-runs-in-docker). You create them
@@ -1260,7 +889,7 @@ images are built, the volumes exist, Docker Compose can read the whole stack,
 and nginx accepts its settings and the certificate.
 
 Docker Compose won't read the stack without the two start heights, which
-only Step 10 works out, so the check stands in a `1` for each; nothing is
+only Step 9 works out, so the check stands in a `1` for each; nothing is
 started. The last command tests nginx's settings in a throwaway container of
 the same nginx image the stack uses (Docker downloads it the first time),
 without starting a web server:
@@ -1268,7 +897,7 @@ without starting a web server:
 ```sh
 . /root/openpool-deploy.env
 pool-compose setup --check
-docker image ls --format '{{.Repository}}:{{.Tag}}' | grep -E "^openpool(-testnet-db)?:$POOL_COMMIT\$"
+docker image ls --format '{{.Repository}}:{{.Tag}}' | grep -E "^openpool:$POOL_COMMIT\$"
 docker volume ls -q --filter name=openpool_ | sort | tr '\n' ' '; echo
 TIG_START_HEIGHT=1 BASE_START_HEIGHT=1 pool-compose config --quiet && echo "stack settings ok"
 TIG_START_HEIGHT=1 BASE_START_HEIGHT=1 pool-compose config --services | sort | tr '\n' ' '; echo
@@ -1277,15 +906,14 @@ docker run --rm --add-host api:127.0.0.1 -v /etc/openpool/nginx:/etc/nginx/conf.
   "$(grep -o 'nginx:[^ ]*@sha256:[0-9a-f]*' /opt/openpool/releases/$POOL_COMMIT/deploy/compose/compose.yml)" nginx -t
 ```
 
-Expected (the two images may be listed the other way round):
+Expected:
 
 ```
 everything is in place
 openpool:<your commit>
-openpool-testnet-db:<your commit>
 openpool_db-data openpool_spool-blocks openpool_spool-custody openpool_spool-funding openpool_spool-reports openpool_spool-starter-credit openpool_web
 stack settings ok
-api blocks coordinator custody db db-grants funding init nginx reports web-assets
+api blocks coordinator custody db funding init nginx reports web-assets
 ```
 
 and, at the end, nginx's `syntax is ok` and `test is successful`.
@@ -1303,7 +931,7 @@ In between come the one-time actions that need a running pool: pausing new
 work and setting the spending limit, and recording the fee credit and the gas
 money. Last come the switches that open the pool to members.
 
-## Step 10: start the pool
+## Step 9: start the pool
 
 Two starting points are given to the collectors. **Once the pool has
 started, they must never change:**
@@ -1384,15 +1012,15 @@ there:
 The two heights print first, for example `BASE_START_HEIGHT=` followed by a
 number in the tens of millions, and `TIG_START_HEIGHT=1392450`. Then Docker
 Compose starts the services in order, which takes about half a minute. It
-waits for each step before the next: the database, then `init`, then
-`db-grants`, then the rest. It ends with a line for each service, such as
+waits for each step before the next: the database, then `init`, then the
+rest. It ends with a line for each service, such as
 `Container openpool-nginx-1 Started`.
 
 **Check.** Every service is in the state it should be:
 
 ```sh
 pool-compose ps -a --format '{{.Service}}: {{.Status}}' | sort -t: -k1,1
-pool-compose logs init db-grants web-assets
+pool-compose logs init web-assets
 ```
 
 Expected (the times differ):
@@ -1403,7 +1031,6 @@ blocks: Up 1 minute
 coordinator: Up 1 minute
 custody: Up 1 minute
 db: Up 1 minute (healthy)
-db-grants: Exited (0) 1 minute ago
 funding: Up 1 minute
 init: Exited (0) 1 minute ago
 nginx: Up 1 minute
@@ -1415,17 +1042,21 @@ and, from the three one-off jobs:
 
 ```
 init-1        | 29 migrations applied, 7 ledger accounts open
-db-grants-1   | testnet permissions applied
 web-assets-1  | installed assets/237af6f6…/app.js
-web-assets-1  | installed assets/cbb4aca1…/style.css
+web-assets-1  | installed assets/b376b65d…/style.css
 ```
 
 If you ran the block more than once, there are more lines, from the earlier
 tries; the website files then also say `already in place`.
 
 `Exited (0)` is right for the three jobs: they did their work and finished.
-`(healthy)` on the API means it answers its own check. The number of
-migrations depends on the release.
+`(healthy)` on the API means it answers its own check. `init`'s line shows
+the database works: the pool's code comes with a numbered list of
+**migrations**, small scripts that each create or change some of the
+database's **tables** (members, balances, benchmarks and so on), and the
+**accounts** are the named accounts of the pool's ledger, where every amount
+is recorded as a move from one to another. The number of migrations depends
+on the release.
 
 Then check that the pool's programs are inside their shared budget:
 
@@ -1458,8 +1089,8 @@ it.
 If a service is missing, or says `Exited (1)` or `Restarting`, its log says
 why: `pool-compose logs <service>`. The API refuses to start if anything in
 its settings doesn't match, for example if the release manifest names a
-different commit from the image (Step 7), if the worker installer's checksum
-is wrong (Step 7), or if it can't log in to the database (Steps 5 and 7).
+different commit from the image (Step 6), if the worker installer's checksum
+is wrong (Step 6), or if it can't log in to the database (Steps 5 and 6).
 After fixing the cause, run the block above again. If `init` had already
 printed `migrations applied` on the earlier try, delete the `FIRST_START=yes`
 line first; if you forget, `init` stops with a message saying so.
@@ -1471,62 +1102,7 @@ start, the `FIRST_START=yes` line is missing or mistyped.
 runs all the time when the server restarts, until you stop it yourself
 ([Looking after the stack](#looking-after-the-stack)).
 
-## Step 11: check the database
-
-> [!CAUTION]
-> **Testnet only:** these checks look inside the practice database. With a
-> production database, use your provider's tools to check the same things.
-
-The practice database was created on its first start: the pool's database
-and the three logins (Step 6). `init` then created the tables and opened the
-pool's accounts, and `db-grants` set the permissions.
-
-A **table** is like a spreadsheet inside the database: members, balances,
-benchmarks and so on each get one. The pool's code comes with a numbered list
-of **migrations**: small scripts that each create or change some tables,
-applied in order. The pool's **accounts** are the named accounts of its
-ledger: every amount is recorded as a move from one to another, for example
-from "TIG's side" to "the operator's fee money".
-
-`psql` is PostgreSQL's command-line tool; `docker exec` runs it inside
-the database's container, `openpool-db-1`.
-
-<!-- testnet-only -->
-```sh
-docker exec openpool-db-1 psql -U postgres -Atc \
-  "SELECT datname || ' owned by ' || pg_get_userbyid(datdba) FROM pg_database WHERE datname='openpool'"
-for name in owner runtime observer; do
-  docker exec -e PGPASSWORD="$(cat /etc/openpool/$name-password)" openpool-db-1 \
-    psql -h 127.0.0.1 -U openpool_$name -d openpool -Atc "SELECT current_user || ' can log in'"
-done
-docker exec openpool-db-1 psql -U openpool_runtime -d openpool -Atc \
-  "SELECT has_table_privilege('openpool.members','SELECT'),
-          (SELECT rolsuper FROM pg_roles WHERE rolname = current_user),
-          (SELECT nspowner::regrole::text FROM pg_namespace WHERE nspname = 'openpool')"
-docker exec openpool-db-1 psql -U openpool_owner -d openpool -Atc \
-  "SELECT (SELECT count(*) FROM openpool.schema_migrations) || ' migrations, ' || (SELECT count(*) FROM openpool.accounts) || ' accounts'"
-```
-
-Expected:
-
-```
-openpool owned by openpool_owner
-openpool_owner can log in
-openpool_runtime can log in
-openpool_observer can log in
-t|f|openpool_owner
-29 migrations, 7 accounts
-```
-
-- The three `can log in` lines check each password from Step 5.
-  `password authentication failed` on one of them means that password file
-  doesn't match the database. That happens if Step 5 was run again after the
-  database's first start.
-- `t|f|openpool_owner`: the everyday login can read the members table (`t`,
-  yes), it is not an administrator (`f`, no), and `openpool_owner` owns the
-  tables.
-
-## Step 12: check the API
+## Step 10: check the API
 
 The **API** is the pool's main program. It serves the website, answers
 members' workers, and runs the operator page. When it starts, it checks its
@@ -1560,11 +1136,11 @@ Expected: a block of settings. The ones to look at:
 - `origin` and `api_origin` are your two addresses from Step 1, and
   `custody` is your pool wallet.
 - `pool_commit` is the commit from Step 4, and `release_digest` is a
-  fingerprint of the release manifest from Step 7.
+  fingerprint of the release manifest from Step 6.
 - `spending-cap-unset` is expected: the pool won't spend anything until you
-  set a spending limit, which is Step 14.
+  set a spending limit, which is Step 12.
 
-## Step 13: check the public addresses
+## Step 11: check the public addresses
 
 nginx started as soon as the API answered, so the pool is already on its
 public addresses. These checks run on the server, but they go out to
@@ -1591,10 +1167,10 @@ Expected:
 ```
 
 - `200`: the website loads.
-- The second line is the same summary as in Step 12, now over the internet.
+- The second line is the same summary as in Step 10, now over the internet.
 - `401`: the API turned away a made-up worker login, which is right. A `403`
   here means Cloudflare blocked it first: check the Configuration Rule in
-  Step 8, Part 2.
+  Step 7, Part 2.
 - `000`: nginx dropped a connection that didn't come through Cloudflare.
 
 Common problems:
@@ -1602,7 +1178,7 @@ Common problems:
 | You see | Meaning |
 |---|---|
 | `521` or `522` | Cloudflare can't reach nginx: check `pool-compose ps nginx` says `Up`, and that nothing else blocks port 443. |
-| `525` or `526` | Cloudflare doesn't accept the certificate: check Step 8, Part 3, and that the mode is Full (strict) with an **origin** certificate. |
+| `525` or `526` | Cloudflare doesn't accept the certificate: check Step 7, Part 3, and that the mode is Full (strict) with an **origin** certificate. |
 | `502` | nginx is up but the API isn't: `pool-compose ps api` and `pool-compose logs api`. |
 | `000` on the first three | The addresses don't exist yet; new DNS records can take a few minutes. |
 
@@ -1610,15 +1186,15 @@ Finally, open `https://testpool.example.org/` (your address) in your browser
 to see the website.
 
 You can also sign in to the operator page at
-`https://testpool.example.org/operator` with the operator token from Step 7.
+`https://testpool.example.org/operator` with the operator token from Step 6.
 
-## Step 14: pause new work and set a spending limit
+## Step 12: pause new work and set a spending limit
 
 Two safety settings, both recorded in the database:
 
 - **Pause new work.** While paused, the pool hands out no new benchmarks.
   The custody collector only records the pool wallet's opening balance while
-  new work is paused, so until you do this, it waits (Step 15). It stays
+  new work is paused, so until you do this, it waits (Step 13). It stays
   paused until launch.
 - **Spending limit** (the "spending cap"). The pool pays two kinds of fee
   from its wallet: TIG's fee for each benchmark it submits, and Base gas for
@@ -1627,7 +1203,7 @@ Two safety settings, both recorded in the database:
   spends nothing at all.
 
 The commands talk to the API on the server, using the operator token from
-Step 7. (The operator page has buttons for both too; the commands make the
+Step 6. (The operator page has buttons for both too; the commands make the
 result easy to check.)
 
 Amounts are written in the token's smallest unit: 1 TIG is
@@ -1681,10 +1257,10 @@ Expected:
     "work_block_reason": "operator-pause",
 ```
 
-In Step 12 the reason was `spending-cap-unset`. Now that a limit exists, the
+In Step 10 the reason was `spending-cap-unset`. Now that a limit exists, the
 only thing holding work back is your pause.
 
-## Step 15: check the collectors and the coordinator
+## Step 13: check the collectors and the coordinator
 
 Four of the pool's programs are **collectors**: each one watches something
 outside the pool and writes what it sees into the database.
@@ -1699,12 +1275,12 @@ outside the pool and writes what it sees into the database.
 - **custody** watches the pool wallet on Base Sepolia, from the Base start
   height on, so every token that comes in or goes out is accounted for.
   **Its first reading records the wallet's opening balance**, once and for
-  good. It only does that while new work is paused, so until Step 14 it kept
+  good. It only does that while new work is paused, so until Step 12 it kept
   waiting; once paused, it records the balance within a few seconds.
 
 The fifth is the **coordinator**, which creates benchmarks, hands them to
 members and submits them to TIG. Submissions are still switched off (that
-happens at launch, in Step 19) and new work is paused, so it submits nothing.
+happens at launch, in Step 17) and new work is paused, so it submits nothing.
 It does look up the official program for each active challenge.
 
 Your pool wallet is still empty (Step 1), so the opening balance is zero.
@@ -1727,7 +1303,7 @@ done
 
 reports and funding print little or nothing at this stage.
 
-Before Step 14, custody logs `custody evidence retained: Conflict` every few
+Before Step 12, custody logs `custody evidence retained: Conflict` every few
 seconds: that's it waiting for the pause. Afterwards it may still log
 `custody evidence retained: FundsError` now and then, followed by
 `custody capture recorded` a few seconds later. That's one read the collector
@@ -1737,7 +1313,7 @@ repeating with no `recorded` line in between. In that case, check that
 `OPENPOOL_CUSTODY_RPC_URL=https://sepolia.base.org`.
 
 **Now check the operator page.** Open `https://testpool.example.org/operator`
-(your address), sign in with the operator token from Step 7 if you aren't
+(your address), sign in with the operator token from Step 6 if you aren't
 already, and reload it. Expect:
 
 - **Wallet reconciliation** ready, with zero opening funds. If it isn't yet,
@@ -1747,7 +1323,7 @@ already, and reload it. Expect:
 - Submission fee funding not ready yet. Its free credit is recorded in the
   next step.
 
-## Step 16: record the free fee credit
+## Step 14: record the free fee credit
 
 TIG charges a small fee for each benchmark the pool submits. The fees come
 out of a prepaid **fee balance** that TIG keeps for the pool wallet, and the
@@ -1809,8 +1385,8 @@ check again once testnet is running.
 This takes a fresh reading of the fee balance from TIG, saves it as
 evidence, and records the 10 TIG in the pool's books as operator money for
 fees. It doesn't create any wallet funds or member money. It changes records
-only the database owner may change, so it runs in a one-off container with
-the owner login. The stack has a service for it, `testnet-credit`, which
+only the tables' login may change, so it runs in a one-off container with
+that login (from `owner.env`). The stack has a service for it, `testnet-credit`, which
 `pool-compose up` never starts: it only runs when you ask for it. It takes
 the wallet and your operator name from the settings file, and keeps its
 evidence in its own volume, `openpool_spool-starter-credit`.
@@ -1838,7 +1414,7 @@ wallet yet, connect it as in Step 1, item 6, and try again later. If the fee
 balance was topped up before the credit was recorded, don't try to fix that
 by hand; ask before going further.
 
-## Step 17: give the pool wallet test ETH for gas
+## Step 15: give the pool wallet test ETH for gas
 
 Every transaction the pool wallet sends on Base Sepolia (paying a member's
 withdrawal, topping up the fee balance at TIG) costs a little ETH as **gas**.
@@ -1857,7 +1433,7 @@ rather than straight from one wallet to another, and the pool would then
 need extra details to verify it. A plain send from your own account needs
 only its transaction hash.
 
-How much: the pool's gas use is tiny, and your spending limit from Step 14
+How much: the pool's gas use is tiny, and your spending limit from Step 12
 allows 0.0005 ETH a day. A transfer on Base Sepolia costs well under
 0.00001 ETH, so 0.001 ETH lasts for hundreds of them.
 
@@ -1897,9 +1473,9 @@ looks inside the practice database; on production, use your provider's
 tools):
 
 ```sh
-docker exec openpool-db-1 psql -U openpool_owner -d openpool -Atc \
+docker exec openpool-db-1 psql -U openpool -d openpool -Atc \
   "SELECT round(balance/1e18, 6) || ' ETH' FROM openpool.accounts WHERE id='operator:custody:NATIVE'"
-docker exec openpool-db-1 psql -U openpool_owner -d openpool -Atc \
+docker exec openpool-db-1 psql -U openpool -d openpool -Atc \
   "SELECT healthy, reason, round(actual_native/1e18, 6) AS wallet_eth, round(recorded_native/1e18, 6) AS ledger_eth
    FROM openpool.custody_checks WHERE actual_native IS NOT NULL ORDER BY id DESC LIMIT 1"
 ```
@@ -1937,7 +1513,7 @@ step 5, but type just the path part (here `0.0`; it's only numbers and dots)
 into the call path box. Each faucet claim is its own transaction, so record
 each hash.
 
-## Step 18: open the pool to members' money
+## Step 16: open the pool to members' money
 
 Until now the pool has turned away anything to do with members' TIG. This
 step switches on **member funds** (`funds_enabled` in `service.json`). After
@@ -1954,7 +1530,7 @@ New work stays off, so no benchmarks start yet. That's the next step.
 
 On mainnet this stage also includes the first **fee top-up**: sending TIG
 from the pool wallet to TIG to pay for submissions. Testnet's free 10 TIG
-credit from Step 16 already covers that, so skip it for now.
+credit from Step 14 already covers that, so skip it for now.
 
 In `/etc/openpool/service.json`, change the line
 `"funds_enabled": false,` to `"funds_enabled": true,`. The API reads
@@ -1979,7 +1555,7 @@ funds_enabled: True
 work_block_reason: operator-pause
 ```
 
-`operator-pause` is right: you paused new work in Step 14.
+`operator-pause` is right: you paused new work in Step 12.
 
 Then in the browser, open your pool's main address and click **Connect
 wallet** with **your own** MetaMask account (not the pool wallet). Under
@@ -1990,19 +1566,19 @@ the pool address below", your pool wallet's address, and "Network: Chain
 To switch member funds off again, change the line back to `false` and
 restart the API.
 
-## Step 19: switch on submissions and new work
+## Step 17: switch on submissions and new work
 
 This is the last switch before members can benchmark. It does two things:
 
 - lets the **coordinator** submit benchmarks to TIG in the pool's name
   (`submissions_enabled`), with the TIG API key you put in `submission.env`
-  in Step 7, and start new benchmarks (`new_work_enabled`), both in
+  in Step 6, and start new benchmarks (`new_work_enabled`), both in
   `coordinator.json`;
 - lets the API hand out work to members' workers (`work_enabled` in
   `service.json`).
 
 Even with these on, the pool waits until you click **Resume new work** on
-the operator page: you paused it in Step 14. And after that, nothing happens
+the operator page: you paused it in Step 12. And after that, nothing happens
 until a member's worker asks for work. Only then does the pool reserve a
 benchmark and pay its submission fee from the fee balance (your free 10 TIG).
 
@@ -2023,7 +1599,7 @@ pool-compose restart api coordinator
 
 If one of them refuses to start, its log names what's missing. For example,
 the coordinator stops with "enabled submissions require OPENPOOL_TIG_API_KEY"
-when `submission.env` (Step 7, Part 1) is missing or has no key in it.
+when `submission.env` (Step 6, Part 1) is missing or has no key in it.
 
 **Check.** Both are running, and the coordinator is going round its loop:
 
@@ -2057,9 +1633,9 @@ work_block_reason: None
 
 If `work_block_reason` names something else, that's what's holding work
 back: `operator-pause` (new work is still paused), `spending-cap-unset` or
-`spending-cap` (the Step 14 limit is missing or used up for now),
+`spending-cap` (the Step 12 limit is missing or used up for now),
 `custody-reconciliation` (Wallet reconciliation on the operator page isn't
-Reconciled; for example, ETH that hasn't been recorded as in Step 17) or
+Reconciled; for example, ETH that hasn't been recorded as in Step 15) or
 `protocol-fee-reconciliation` (the fee balance seen at TIG doesn't match the
 books, or the funding collector's last reading is more than two minutes old).
 
@@ -2091,7 +1667,7 @@ refuse to start with different ones.
 > [!WARNING]
 > **The volumes hold the pool's records: the practice database and every
 > spool.** Docker Compose can't delete them, because you created them
-> yourself in Step 9, but Docker's own commands can:
+> yourself in Step 8, but Docker's own commands can:
 >
 > - `docker volume rm` with an `openpool_…` name;
 > - Docker's clean-up commands for unused volumes, such as
@@ -2104,7 +1680,7 @@ refuse to start with different ones.
 > ls` lists the volumes. Volumes are not backups either: they are on the
 > same disk as everything else.
 
-## Step 20: upgrade to a new release
+## Step 18: upgrade to a new release
 
 A **release** is a pair of tags, one in the pool repository and one in the
 worker repository, naming two exact commits that were tested together.
@@ -2148,8 +1724,8 @@ It prints the four lines of the file. `NEW_COMMIT` must match the commit
 published with the release; if it differs, stop and ask. (Setup checks the
 worker tag in Part 3.)
 
-Now unpack the new release and build its two images, as in Steps 4 and 6.
-The pool keeps running on the old ones meanwhile:
+Now unpack the new release and build its image, as in Step 4. The pool
+keeps running on the old one meanwhile:
 
 ```sh
 . /root/openpool-upgrade.env
@@ -2158,7 +1734,6 @@ REL=/opt/openpool/releases/$NEW_COMMIT
 install -d -m 0755 "$REL"
 git -C $P archive "$NEW_POOL_TAG" | tar -x -C "$REL"
 git -C $P archive "$NEW_POOL_TAG" | docker build --build-arg POOL_COMMIT="$NEW_COMMIT" -t "openpool:$NEW_COMMIT" -
-docker build --build-arg POOL_COMMIT="$NEW_COMMIT" -t "openpool-testnet-db:$NEW_COMMIT" /opt/openpool/testnet-db   # testnet only
 docker run --rm "openpool:$NEW_COMMIT" cat BUILD_COMMIT
 ```
 
@@ -2181,17 +1756,15 @@ old release doesn't know, and the old release's `init` refuses to start the
 pool on it. So going back is only possible before Part 3.
 
 > [!NOTE]
-> **A database outside the stack (production).** On this testnet stack,
-> `db-grants` sets the permissions for new tables by itself. A production
-> database, for example one run by a provider such as Tiger Data, has no
-> `db-grants` job. If the check above prints file names, a new migration may
-> add a table that only the owner login can use, and the pool's programs are
-> refused access to it (`permission denied for table …`). Then, in Part 3,
-> start only `init` first (`pool-compose up -d init`), apply the new
-> release's `deploy/templates/grant-runtime-observer-privileges.sql` to the
-> database as the owner, with your provider's tools, and only then run
-> `pool-compose up -d`. Applying the file again does no harm. A migration
-> that sets its own permissions, as migration 029 does, needs none of this.
+> **A database with a separate login for the tables (`owner-dsn`).** If
+> the check above prints file names, a new migration may add a table that
+> only the tables' login can use, and the pool's programs are refused access
+> to it (`permission denied for table …`). Then, in Part 3, start only `init`
+> first (`pool-compose up -d init`), apply the new release's
+> `deploy/templates/grant-runtime-observer-privileges.sql` to the database as
+> the tables' login, with your provider's tools, and only then run
+> `pool-compose up -d`. Applying the file again does no harm. With one login
+> for everything, as the practice database has, there is nothing to do.
 
 ### Part 2: keep a copy of the current setup
 
@@ -2231,9 +1804,8 @@ and images. Then:
    stay as they are;
 3. run setup's check;
 4. start the stack. Docker Compose replaces every pool container with one
-   from the new images (nginx's stays, unless its image or settings changed); `init` applies the new release's migrations, `db-grants` its
-   permissions, and `web-assets` adds its website files, keeping the old
-   ones. The pool is unavailable for the half-minute or so this takes.
+   from the new images (nginx's stays, unless its image or settings changed); `init` applies the new release's migrations, and `web-assets` adds
+   its website files, keeping the old ones. The pool is unavailable for the half-minute or so this takes.
 
 Each runs only if the one before it worked:
 
@@ -2253,19 +1825,19 @@ If setup or its check stops, nothing has been restarted: the pool still runs
 the old release. Correct what it names and run the block again, or
 [go back](#going-back).
 
-**Check.** Every service is in the same state as in Step 10, the one-off
+**Check.** Every service is in the same state as in Step 9, the one-off
 jobs ran for the new release, and members' computers see the new release:
 
 ```sh
 pool-compose ps -a --format '{{.Service}}: {{.Status}}' | sort -t: -k1,1
-pool-compose logs --no-log-prefix init db-grants web-assets
+pool-compose logs --no-log-prefix init web-assets
 curl -fsS http://127.0.0.1:18080/api/v2/capabilities | python3 -c 'import json,sys; print("pool_commit:", json.load(sys.stdin)["pool_commit"])'
 curl -fsS http://127.0.0.1:18080/api/v2/release | python3 -c '
 import json,sys; d=json.load(sys.stdin)
 print("pool:  ", d["pool"]["repository"], d["pool"]["tag"]); print("worker:", d["worker"]["repository"], d["worker"]["tag"])'
 ```
 
-Expected: the same list of services as in Step 10, the jobs' lines (the
+Expected: the same list of services as in Step 9, the jobs' lines (the
 website files say `already in place` if the release didn't change them),
 then the new commit and the new tags.
 

@@ -2,12 +2,13 @@
 """Write the pool's settings files from the operator's one deploy settings file.
 
 From the deploy settings file (tags, addresses, wallet, operator, network) and
-the database login files, this writes into the settings folder:
+database-dsn, the one line saying how to reach the database (plus owner-dsn,
+if the tables have a login of their own), this writes into the settings folder:
 
   network.env                     the chosen network's values, for docker compose
   service.json, coordinator.json  the release's templates, filled in
-  runtime.env, collector.env      the everyday database login (and operator token)
-  owner.env                       the owner database login, for the init job
+  runtime.env, collector.env      the programs' database login (and operator token)
+  owner.env                       the tables' database login, for the init job
   release-manifest.json           the release pair, built from the two tags
   install_worker_v2.py            the worker installer at the worker tag
   nginx/pool.conf                 the release's nginx template, filled in
@@ -198,17 +199,30 @@ def write(path, content, mode, report):
     report.append(f'wrote      {label}')
 
 
+def database_logins(folder):
+    """The pool's database logins: (programs, tables).
+
+    database-dsn is how the stack reaches the database: one postgresql://
+    line, used by the programs and, unless owner-dsn exists, also by the init
+    job that creates and updates the tables. An operator who gives table
+    changes a login of its own puts that one in owner-dsn.
+    """
+    def login(name):
+        path = Path(folder) / name
+        text = path.read_text().strip() if path.exists() else ''
+        if not text.startswith('postgresql://'):
+            raise Problem(f'{path} must hold the database login (postgresql://...) before setup can run')
+        return text
+    programs = login('database-dsn')
+    return programs, login('owner-dsn') if (Path(folder) / 'owner-dsn').exists() else programs
+
+
 def setup(settings_file, folder, get=fetch):
     settings = read_settings(settings_file)
     check_settings(settings)
     net = NETWORKS[settings['NETWORK']]
     folder = Path(folder)
-    for name in ('owner-dsn', 'runtime-dsn'):
-        dsn = folder / name
-        if not dsn.exists() or not dsn.read_text().strip().startswith('postgresql://'):
-            raise Problem(f'{dsn} must hold a database login (postgresql://...) before setup can run')
-    owner_dsn = (folder / 'owner-dsn').read_text().strip()
-    runtime_dsn = (folder / 'runtime-dsn').read_text().strip()
+    runtime_dsn, owner_dsn = database_logins(folder)
     (folder / 'nginx').mkdir(mode=0o755, exist_ok=True)
     (folder / 'tls').mkdir(mode=0o700, exist_ok=True)
     report = []
@@ -246,8 +260,8 @@ def setup(settings_file, folder, get=fetch):
         'OPENPOOL_DATABASE_DSN': runtime_dsn, 'OPENPOOL_OPERATOR_TOKEN': token}), 0o600, report)
     write(folder / 'collector.env', env_lines((TEMPLATES / 'collector.env.example').read_text(), {
         'OPENPOOL_DATABASE_DSN': runtime_dsn, 'OPENPOOL_CUSTODY_RPC_URL': net['custody_rpc_url']}), 0o600, report)
-    write(folder / 'owner.env', f'# Root-owned 0600. The database owner login, for the init job only.\nOPENPOOL_DATABASE_DSN={owner_dsn}\n',
-          0o600, report)
+    write(folder / 'owner.env', '# Root-owned 0600. The login that creates and updates the tables, for the init job only.\n'
+          f'OPENPOOL_DATABASE_DSN={owner_dsn}\n', 0o600, report)
 
     installer = get(WORKER_RAW.format(tag=settings['WORKER_TAG']))
     manifest = {
@@ -303,9 +317,10 @@ def check(settings_file, folder):
     for name, mode in (('service.json', 0o644), ('coordinator.json', 0o644), ('release-manifest.json', 0o644),
                        ('install_worker_v2.py', 0o644), ('network.env', 0o644), ('runtime.env', 0o600),
                        ('collector.env', 0o600), ('owner.env', 0o600), ('nginx/pool.conf', 0o644),
-                       ('nginx/00-cloudflare-peers.conf', 0o644), ('tls/cloudflare-origin.key', 0o600)):
+                       ('nginx/00-cloudflare-peers.conf', 0o644), ('tls/cloudflare-origin.key', 0o600),
+                       ('database-dsn', 0o600), ('owner-dsn', 0o600)):
         if (folder / name).exists() and (folder / name).stat().st_mode & 0o777 != mode:
-            problems.append(f'{name} should have permissions {mode:o}: run setup')
+            problems.append(f'{name} should have permissions {mode:o}: ' + (f'chmod {mode:o} {name}' if name.endswith('-dsn') else 'run setup'))
 
     service = load('service.json')
     if service is not None:
@@ -347,6 +362,15 @@ def check(settings_file, folder):
     runtime = read_env(folder / 'runtime.env')
     if runtime and not 32 <= len(runtime.get('OPENPOOL_OPERATOR_TOKEN', '')) <= 128:
         problems.append('runtime.env has no usable operator token: run setup')
+    try:
+        logins = database_logins(folder)
+    except Problem as error:
+        problems.append(str(error).replace(' before setup can run', ''))
+    else:
+        for name, login in (('runtime.env', logins[0]), ('collector.env', logins[0]), ('owner.env', logins[1])):
+            written = read_env(folder / name).get('OPENPOOL_DATABASE_DSN')
+            if written is not None and written != login:
+                problems.append(f'{name} names a different database login from database-dsn: run setup')
     if read_env(folder / 'collector.env').get('OPENPOOL_CUSTODY_RPC_URL', net['custody_rpc_url']) != net['custody_rpc_url']:
         problems.append(f'collector.env is not set for {settings["NETWORK"]}: run setup')
 
