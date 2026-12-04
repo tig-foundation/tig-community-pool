@@ -65,6 +65,15 @@ for:
 The operator page doesn't show the server's health: disk space, backups and
 failed services need the server maintainer (or, later, alerts).
 
+**Watching the disk is your job for now.** The pool keeps a copy of every
+block it records, and in the Docker setup nothing cleans old copies up yet or
+stops the pool before the disk is full. If the disk fills, the database stops,
+and the pool with it. Check the free space regularly (`df -h /` on the server)
+and add disk well before it runs low. As a rough guide, measured on mainnet
+in December 2026: a pool with a handful of active benchmarks uses about
+8 GiB a month, one with about 100 about 12–25 GiB a month, and one the size of
+a big TIG player (about 300) about 65 GiB a month.
+
 ## When money comes in
 
 - **A member's deposit** from their own registered wallet is credited to them
@@ -158,6 +167,8 @@ Usually for the server maintainer, following your decisions:
 - **Backups, and taking over on a second server** if the first is lost (still
   to be written for the Docker setup).
 - **The certificate**, before it expires.
+- **Disk space:** checking it, and adding disk in good time (see the daily
+  check above).
 
 ## When something looks wrong
 

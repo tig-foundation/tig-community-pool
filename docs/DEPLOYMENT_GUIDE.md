@@ -226,7 +226,11 @@ mainnet pool, before the pool switched to its leaner record format, measured
 about 26 GB of database and 21 GB of saved blocks, and its backups on a second
 server took about 88 GB. The leaner format writes much less, but the only
 reliable figure is your own: watch how fast the disk fills in the first weeks
-and size the disks from that.
+and size the disks from that. In the Docker setup nothing yet cleans up old
+records or stops the pool before the disk is full, so keeping an eye on the
+free space is the operator's job; the
+[operator handbook](OPERATOR_HANDBOOK.md#every-day-the-daily-check) gives
+rough figures.
 
 ## What a production pool needs beyond this guide
 
