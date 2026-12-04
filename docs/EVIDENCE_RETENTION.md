@@ -99,6 +99,17 @@ chunks expire only once every block up to it has.
    recovery host's `latest.json` through a dedicated key whose only permitted
    command on that host is printing the file.
 
+In the Docker installation, the nightly job (`pool-compose nightly`, see the
+[deployment guide](DEPLOYMENT_GUIDE.md#backups-and-clean-up)) runs the
+`backup` job and then the `retention` job. The backup job writes its proof,
+`latest.json`, with `"kind": "logical-dump"`: a `pg_dump` copy that was read
+back in full, its start time as the snapshot, and the database's
+installation fingerprint (when its first migration was applied).
+`retention.backup_proof` accepts that kind only when the fingerprint matches
+the live database (`retention.installation`), so a proof from any other
+database never authorises expiry. The two-host base backup's proof is still
+accepted as before.
+
 ## Operating notes
 
 - `--dry-run` prints the floors a run would set without changing anything.

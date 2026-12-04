@@ -35,10 +35,38 @@ def parse_time(value):
     return moment
 
 
-def backup_proof(path, *, now, max_age_hours=36):
-    """A verified base backup record; evidence captured before it started is covered."""
+# Which pool database a backup belongs to: when its first migration was applied.
+# It is set once, on the pool's first start, and a restored copy keeps it, so a
+# backup proof from any other database never matches. The backup job
+# (tools/backup_database.sh) runs exactly this query, so both sides agree.
+INSTALLATION_SQL = ("SELECT to_char(min(applied_at) AT TIME ZONE 'UTC', "
+                    "'YYYY-MM-DD\"T\"HH24:MI:SS.US\"Z\"') AS installation FROM openpool.schema_migrations")
+
+
+def installation(database):
+    """The installation fingerprint of the pool database behind ``database``."""
+    with database.transaction() as cursor:
+        cursor.execute(INSTALLATION_SQL)
+        value = cursor.fetchone()["installation"]
+    if not value:
+        raise ProtocolDataError("the pool database has no applied migrations")
+    return value
+
+
+def backup_proof(path, *, now, max_age_hours=36, installation=None):
+    """A verified backup record; evidence captured before it started is covered.
+
+    Two kinds are accepted: the nightly database copy of the Docker setup
+    (``kind: logical-dump``), which must name the same installation as the
+    live database, and the older two-host base backup.
+    """
     data = json.loads(Path(path).read_text())
-    if data.get("data_checksums_verified") is not True or data.get("wal_parse_verified") is not True:
+    if data.get("kind") == "logical-dump":
+        if data.get("verified") is not True:
+            raise ProtocolDataError("backup proof is not a verified backup")
+        if installation is None or data.get("installation") != installation:
+            raise ProtocolDataError("backup proof belongs to a different pool database")
+    elif data.get("data_checksums_verified") is not True or data.get("wal_parse_verified") is not True:
         raise ProtocolDataError("backup proof is not a verified backup")
     completed = parse_time(data["completed_at_utc"])
     started = datetime.strptime(data["snapshot"], "%Y-%m-%dT%H%M%SZ").replace(tzinfo=timezone.utc)
@@ -46,8 +74,9 @@ def backup_proof(path, *, now, max_age_hours=36):
         raise ProtocolDataError("backup proof times are inconsistent")
     if now - completed > timedelta(hours=max_age_hours):
         raise ProtocolDataError("backup proof is too old to rely on")
-    return {"snapshot": data["snapshot"], "completed_at_utc": completed.isoformat(),
-            "covered_until": started.isoformat(), "source_host": data.get("source_host"), "files": data.get("files")}
+    return {"kind": data.get("kind", "base-backup"), "snapshot": data["snapshot"],
+            "completed_at_utc": completed.isoformat(), "covered_until": started.isoformat(),
+            "source_host": data.get("source_host"), "files": data.get("files", data.get("file"))}
 
 
 def plan(database, cursor, policy, covered_until, now, notes):

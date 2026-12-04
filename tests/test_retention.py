@@ -67,6 +67,31 @@ class RetentionTests(DatabaseCase):
             with self.assertRaisesRegex(ProtocolDataError, "too old"):
                 retention.backup_proof(path, now=now + timedelta(days=3))
 
+    def test_nightly_copy_proof_must_belong_to_this_database(self):
+        now = datetime(2026, 10, 8, 12, tzinfo=timezone.utc)
+        mine = retention.installation(self.db)
+        self.assertRegex(mine, r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{6}Z$")
+        self.assertEqual(retention.installation(self.db), mine)
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "latest.json"
+            good = {"kind": "logical-dump", "snapshot": "2026-10-08T033000Z",
+                    "completed_at_utc": "2026-10-08T03:34:00+00:00", "verified": True,
+                    "installation": mine, "file": "openpool-2026-10-08T033000Z.dump"}
+            path.write_text(json.dumps(good))
+            proof = retention.backup_proof(path, now=now, installation=mine)
+            self.assertEqual((proof["kind"], proof["covered_until"]), ("logical-dump", "2026-10-08T03:30:00+00:00"))
+            for changes, message in (({"installation": "2020-01-01T00:00:00.000000Z"}, "different pool database"),
+                                     ({"verified": False}, "verified")):
+                with self.subTest(changes=changes):
+                    path.write_text(json.dumps({**good, **changes}))
+                    with self.assertRaisesRegex(ProtocolDataError, message):
+                        retention.backup_proof(path, now=now, installation=mine)
+            path.write_text(json.dumps(good))
+            with self.assertRaisesRegex(ProtocolDataError, "different pool database"):
+                retention.backup_proof(path, now=now)
+            with self.assertRaisesRegex(ProtocolDataError, "too old"):
+                retention.backup_proof(path, now=now + timedelta(days=2), installation=mine)
+
     def test_raw_blocks_expire_at_the_round_cap_and_derived_credit_stays(self):
         # Rounds are four blocks long in the fixture: heights 8..31 are rounds 3..8.
         self.record(range(8, 32))

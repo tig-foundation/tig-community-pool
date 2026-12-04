@@ -32,7 +32,8 @@ transfer really happened. Until it has checked, the money stays set aside.
 | [Collect a round's rewards](#every-round-rewards-and-collateral) | Every round | Outside the pool (TIG's reward contract) | No: outside the pool by design |
 | [Settle a round, return its collateral](#every-round-rewards-and-collateral) | Every round | Operator page, after earlier steps | **Not yet**: needs a maintainer working in the code |
 | [Take your own income](#your-own-income) | When you choose | Operator page, then MetaMask | Yes |
-| [Switches, settings, releases, backups](#server-jobs) | Occasionally | Server | No: server only |
+| [Check last night's backup](#every-day-the-daily-check) | Daily | Server | No: `systemctl status openpool-nightly.service` |
+| [Switches, settings, releases, restores](#server-jobs) | Occasionally | Server | No: server only |
 
 ## Before you open the pool
 
@@ -65,14 +66,22 @@ for:
 The operator page doesn't show the server's health: disk space, backups and
 failed services need the server maintainer (or, later, alerts).
 
-**Watching the disk is your job for now.** The pool keeps a copy of every
-block it records, and in the Docker setup nothing cleans old copies up yet or
-stops the pool before the disk is full. If the disk fills, the database stops,
-and the pool with it. Check the free space regularly (`df -h /` on the server)
-and add disk well before it runs low. As a rough guide, measured on mainnet
-in December 2026: a pool with a handful of active benchmarks uses about
-8 GiB a month, one with about 100 about 12–25 GiB a month, and one the size of
-a big TIG player (about 300) about 65 GiB a month.
+**Check last night's backup.** On the server,
+`systemctl status openpool-nightly.service` shows whether the nightly database
+copy and clean-up worked, and whether the copy reached the second machine
+([deployment guide](DEPLOYMENT_GUIDE.md#backups-and-clean-up)). If the copy
+failed, nothing old was cleared away either.
+
+**Watching the disk is your job.** The pool keeps a copy of every block it
+records. The nightly clean-up clears away old copies once a checked backup
+covers them, but nothing stops the pool before the disk is full: if the disk
+fills, the database stops, and the pool with it. Check the free space
+regularly (`df -h /` on the server) and add disk well before it runs low. As a
+rough guide, measured on mainnet in December 2026, without the clean-up: a
+pool with a handful of active benchmarks uses about 8 GiB a month, one with
+about 100 about 12–25 GiB a month, and one the size of a big TIG player (about
+300) about 65 GiB a month. With the clean-up, blocks are kept for at most four
+rounds, so the disk levels off at roughly one month of that.
 
 ## When money comes in
 
@@ -164,8 +173,10 @@ Usually for the server maintainer, following your decisions:
 - **Upgrades** to a new release ([deployment guide, Step 18](DEPLOYMENT_GUIDE.md#step-18-upgrade-to-a-new-release)).
 - **Rare one-off commands**, for example changing how many missing blocks a
   round may have, or clearing a conflict between two recordings of a block.
-- **Backups, and taking over on a second server** if the first is lost (still
-  to be written for the Docker setup).
+- **Backups:** the nightly copy and clean-up run by themselves once switched
+  on; the server maintainer sets up the second machine, practises a restore
+  now and then, and takes over on a new server if the old one is lost
+  ([deployment guide](DEPLOYMENT_GUIDE.md#backups-and-clean-up)).
 - **The certificate**, before it expires.
 - **Disk space:** checking it, and adding disk in good time (see the daily
   check above).

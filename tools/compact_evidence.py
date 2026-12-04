@@ -42,7 +42,8 @@ def main(argv=None):
     record = {'backfill': compaction.backfill(database, player_id=address(args.player_id), limit=args.limit,
         after_height=args.after_height)}
     if args.backup_proof:
-        proof = retention.backup_proof(args.backup_proof, now=datetime.now(timezone.utc))
+        proof = retention.backup_proof(args.backup_proof, now=datetime.now(timezone.utc),
+                                       installation=retention.installation(database))
         if args.prune:
             record['prune'] = compaction.prune(database, proof=proof, limit=args.limit)
         if args.collect_unused_chunks:

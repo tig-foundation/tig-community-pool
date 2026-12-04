@@ -101,18 +101,30 @@ Settings only changed by editing files on the server and restarting:
       around X+6); it matters for collateral. Make sure no note suggests
       otherwise
 
-## Backups and recovery (a separate section of the guide, later)
+## Backups and recovery
 
-- [ ] Backups off the server, and a second server that can take over
-- [ ] What of BACKUP_OPERATIONS.md and PENDING_EVIDENCE_BACKUP.md carries over
-      to the Docker installation
-- [ ] Restore rehearsal, written for the Docker installation
-- [ ] Never restoring an old database over a live pool (only forward fixes)
+- [x] A nightly database copy in the stack (`pool-compose nightly`, run by a
+      systemd timer): checked, kept locally, sent to a second machine when
+      one is named (without ever making the pool wait), with a proof tied to
+      the database it came from
+- [x] Restoring a copy, only ever into an empty database, and practising it
+- [x] Taking over on a new server, written in the guide
+- [x] Never restoring an old database over a live pool (the restore refuses)
+- [ ] A copy of the evidence files not yet in the database (the pending-file
+      snapshot), adapted to Docker
+- [ ] A Docker-aware backup of the server's settings and secrets
+      (`/etc/openpool` and `/root/openpool-deploy.env`), encrypted
+- [ ] Up-to-the-minute restores for self-hosted databases (streaming every
+      change to the second machine), if nightly isn't enough
+- [ ] Rehearse a full takeover on testnet
+- [ ] What of BACKUP_OPERATIONS.md and PENDING_EVIDENCE_BACKUP.md (the
+      two-host design) still applies; the review is in the to-do notes
+      outside the repository
 
 ## The Docker stack
 
-- [ ] Evidence retention, the health check and backups as part of the stack
-      (left until last, together with backups)
+- [x] Evidence retention as part of the stack (nightly, after the copy)
+- [ ] The health check as part of the stack (it still assumes systemd units)
 - [ ] Decide whether each container also gets its own memory limit: today one
       runaway program slows the whole pool instead of being stopped
 - [ ] Published images for each release, on GitHub's container registry

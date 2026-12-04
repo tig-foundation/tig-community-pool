@@ -4,6 +4,7 @@
 #
 #   pool-compose setup            write the settings files from the deploy settings
 #   pool-compose setup --check    change nothing; report anything missing or wrong
+#   pool-compose nightly          the nightly job: database copy, off-server copy, retention
 #   pool-compose <compose command>, for example: up -d, ps -a, logs api
 #
 # It reads the deploy settings file, uses the stack file of the release that
@@ -14,6 +15,16 @@ SETTINGS=/root/openpool-deploy.env
 . "$SETTINGS"
 CONFIG=${POOL_CONFIG_DIR:-/etc/openpool}
 RELEASE=/opt/openpool/releases/$POOL_COMMIT
+BACKUPS=${BACKUP_DIR:-/var/lib/openpool/backups}
+
+# The nightly job and anything that starts or changes the stack (an upgrade's
+# migrations in particular) never run at the same time: they share this lock.
+LOCK=/run/lock/openpool-maintenance.lock
+
+compose() {
+    docker compose --env-file "$SETTINGS" --env-file "$CONFIG/network.env" \
+        -f "$RELEASE/deploy/compose/compose.yml" "$@"
+}
 
 # The pool's programs share one budget of processor and memory: the
 # release's openpool.slice, which systemd enforces once the file is in
@@ -22,8 +33,9 @@ RELEASE=/opt/openpool/releases/$POOL_COMMIT
 # at all, so the release's copy is installed before anything starts. That
 # only works when Docker hands its containers to systemd (its "systemd"
 # cgroup driver, the default on Ubuntu); otherwise nothing is started.
-SLICE_SOURCE=$RELEASE/deploy/systemd/openpool.slice
-SLICE=/etc/systemd/system/openpool.slice
+# The nightly job's service and timer are installed the same way; the
+# operator switches the timer on once.
+UNITS="$RELEASE/deploy/systemd/openpool.slice $RELEASE/deploy/compose/openpool-nightly.service $RELEASE/deploy/compose/openpool-nightly.timer"
 
 driver_problem() {
     driver=$(docker info --format '{{.CgroupDriver}}')
@@ -32,18 +44,36 @@ driver_problem() {
     fi
 }
 
-install_slice() {
+install_units() {
     problem=$(driver_problem)
     if [ -n "$problem" ]; then
         echo "$1 stopped: $problem" >&2
         exit 2
     fi
-    if cmp -s "$SLICE_SOURCE" "$SLICE"; then
-        [ "$1" = pool-compose ] || echo "unchanged  $SLICE"
-    else
-        install -m 0644 "$SLICE_SOURCE" "$SLICE"
-        systemctl daemon-reload
-        echo "wrote      $SLICE"
+    changed=
+    for source in $UNITS; do
+        target=/etc/systemd/system/$(basename "$source")
+        if cmp -s "$source" "$target"; then
+            [ "$1" = pool-compose ] || echo "unchanged  $target"
+        else
+            install -m 0644 "$source" "$target"
+            changed=yes
+            echo "wrote      $target"
+        fi
+    done
+    [ -z "$changed" ] || systemctl daemon-reload
+}
+
+take_lock() {
+    exec 9>"$LOCK"
+    if ! flock -n 9; then
+        if [ "$1" = wait ]; then
+            echo "waiting for the nightly backup and clean-up to finish..." >&2
+            flock -w 3600 9 || { echo "pool-compose stopped: the nightly job is still running after an hour" >&2; exit 2; }
+        else
+            echo "nightly stopped: another pool-compose job (perhaps an upgrade) is running; try again later" >&2
+            exit 2
+        fi
     fi
 }
 
@@ -54,11 +84,14 @@ if [ "${1:-}" = setup ]; then
         problem=$(driver_problem)
         if [ -n "$problem" ]; then
             set -- "$@" --host-problem "$problem"
-        elif ! cmp -s "$SLICE_SOURCE" "$SLICE"; then
-            set -- "$@" --host-note "$SLICE is not this release's yet; pool-compose installs it when the stack starts"
+        else
+            for source in $UNITS; do
+                target=/etc/systemd/system/$(basename "$source")
+                cmp -s "$source" "$target" || set -- "$@" --host-note "$target is not this release's yet; pool-compose setup installs it"
+            done
         fi
     else
-        install_slice setup
+        install_units setup
     fi
     # A throwaway container from the release's own image, as root so it can
     # write the root-only settings folder, with nothing else allowed.
@@ -69,10 +102,39 @@ if [ "${1:-}" = setup ]; then
         python tools/setup.py --settings /run/pool/deploy.env --folder /etc/openpool "$@"
 fi
 
-# Anything that starts containers first makes sure the shared limits are in place.
+if [ "${1:-}" = nightly ]; then
+    install_units pool-compose
+    take_lock now
+    echo "== database copy"
+    compose run --rm backup </dev/null || { echo "nightly stopped: the database copy failed, so retention didn't run" >&2; exit 2; }
+    copy_failed=
+    if [ -n "${BACKUP_DESTINATION:-}" ]; then
+        # Off the server: the newest copy and its proof. If the other machine
+        # can't be reached, say so and carry on; the next night tries again.
+        # Older copies are never deleted there; that machine keeps its own.
+        latest=$(sed -n 's/.*"file": *"\([^"]*\)".*/\1/p' "$BACKUPS/latest.json")
+        echo "== copy to $BACKUP_DESTINATION"
+        if rsync -a --timeout=120 -e "ssh -o BatchMode=yes -o ConnectTimeout=20" \
+                "$BACKUPS/$latest" "$BACKUPS/${latest%.dump}.json" "$BACKUPS/latest.json" "$BACKUP_DESTINATION"; then
+            echo "copied $latest"
+        else
+            echo "couldn't copy the database copy to $BACKUP_DESTINATION; it stays on this server, and the next night tries again" >&2
+            copy_failed=yes
+        fi
+    fi
+    echo "== evidence retention"
+    compose run --rm retention </dev/null
+    if [ -n "$copy_failed" ]; then
+        exit 3
+    fi
+    exit 0
+fi
+
+# Anything that starts containers first makes sure the shared limits are in
+# place, and waits for a running nightly job.
 case "${1:-}" in
-    up|run|create|start|restart) install_slice pool-compose ;;
+    up|run) install_units pool-compose; take_lock wait ;;
+    create|start|restart) install_units pool-compose ;;
 esac
 
-exec docker compose --env-file "$SETTINGS" --env-file "$CONFIG/network.env" \
-    -f "$RELEASE/deploy/compose/compose.yml" "$@"
+compose "$@"

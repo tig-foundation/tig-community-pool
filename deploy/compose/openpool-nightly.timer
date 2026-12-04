@@ -1,0 +1,12 @@
+# Runs openpool-nightly.service once a night. Switch it on once with
+# `systemctl enable --now openpool-nightly.timer`.
+[Unit]
+Description=Run the openpool nightly job
+
+[Timer]
+OnCalendar=*-*-* 03:30:00 UTC
+RandomizedDelaySec=20min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

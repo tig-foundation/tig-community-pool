@@ -224,6 +224,59 @@ services:
     restart: unless-stopped
     stop_grace_period: 30s
 
+  # ---------------------------------------------------------------------------
+  # Maintenance jobs. `up` never starts them; `pool-compose nightly` runs the
+  # backup and then retention, and the operator runs a restore by hand. The
+  # backups folder is BACKUP_DIR in the deploy settings.
+
+  # The nightly database copy (tools/backup_database.sh), made in the official
+  # PostgreSQL image with the login that creates the tables. It writes the
+  # copy and its proof, latest.json, which retention requires.
+  backup:
+    <<: &maintenance-database
+      image: postgres:18.4-trixie@sha256:a02db8cac496f15b094798a38254f14d6e00741f709360e5e00bb6668ea31636
+      profiles: [maintenance]
+      env_file: ${POOL_CONFIG_DIR}/owner.env
+      environment:
+        BACKUP_KEEP: ${BACKUP_KEEP:-3}
+        BACKUP_MIN_FREE_GB: ${BACKUP_MIN_FREE_GB:-5}
+      volumes:
+        - ${BACKUP_DIR:-/var/lib/openpool/backups}:/backups
+        - ../../tools/backup_database.sh:/opt/openpool-tools/backup_database.sh:ro
+        - ../../tools/restore_database.sh:/opt/openpool-tools/restore_database.sh:ro
+      read_only: true
+      tmpfs: [/tmp]
+      cap_drop: [ALL]
+      security_opt: [no-new-privileges:true]
+      cpus: 1
+      mem_limit: 1g
+      memswap_limit: 1g
+      restart: "no"
+    entrypoint: [sh, /opt/openpool-tools/backup_database.sh]
+
+  # Restores one copy into an empty database, never over a running pool
+  # (tools/restore_database.sh): pool-compose run --rm restore <copy>.
+  restore:
+    <<: *maintenance-database
+    entrypoint: [sh, /opt/openpool-tools/restore_database.sh]
+
+  # Evidence retention: deletes old raw evidence that a checked backup covers,
+  # never the permanent records. It needs the latest backup's proof.
+  retention:
+    <<: *pool
+    profiles: [maintenance]
+    env_file: ${POOL_CONFIG_DIR}/owner.env
+    volumes:
+      - spool-blocks:/var/lib/openpool/spool/blocks
+      - spool-funding:/var/lib/openpool/spool/funding
+      - spool-custody:/var/lib/openpool/spool/custody
+      - ${BACKUP_DIR:-/var/lib/openpool/backups}:/backups:ro
+    command: [python, tools/retain_evidence.py, --backup-proof, /backups/latest.json,
+              --spool, /var/lib/openpool/spool/blocks,
+              --capture-spool, funding_captures=/var/lib/openpool/spool/funding,
+              --capture-spool, chain_captures=/var/lib/openpool/spool/custody]
+    restart: "no"
+
 networks:
   # The stack's main network, for the pool's programs. Like the volumes, it is
   # created once by the operator (docker network create openpool) and compose

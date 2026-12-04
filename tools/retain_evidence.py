@@ -2,8 +2,10 @@
 """Expire bounded-life evidence under the recorded retention policy.
 
 Reads the admin DSN from OPENPOOL_DATABASE_DSN. Requires a verified backup
-record (the recovery host's latest.json) unless --dry-run; nothing captured
-after that backup started is expired. See docs/EVIDENCE_RETENTION.md.
+record unless --dry-run: the nightly database copy's latest.json (which must
+belong to this database), or the two-host recovery host's latest.json;
+nothing captured after that backup started is expired. See
+docs/EVIDENCE_RETENTION.md.
 """
 
 import argparse
@@ -41,7 +43,8 @@ def main(argv=None):
     if args.policy:
         policy.update(json.loads(Path(args.policy).read_text()))
     if args.backup_proof:
-        proof = retention.backup_proof(args.backup_proof, now=now, max_age_hours=args.max_proof_age_hours)
+        proof = retention.backup_proof(args.backup_proof, now=now, max_age_hours=args.max_proof_age_hours,
+                                       installation=retention.installation(database))
     elif args.dry_run:
         proof = {"snapshot": None, "completed_at_utc": None, "covered_until": now.isoformat(), "source_host": None, "files": None}
     else:
