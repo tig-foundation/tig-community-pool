@@ -658,7 +658,7 @@ settings file (Step 1) and `database-dsn` (Step 5):
 | `service.json` | The API | Your two web addresses, the pool wallet, the network, and on/off switches (all off for now) |
 | `coordinator.json` | The coordinator, which creates benchmarks and submits them to TIG | The API address, the pool wallet, the network, and where it may download algorithms from |
 | `runtime.env` | The API | The database login, and the **operator token** (see Part 2) |
-| `collector.env` | The four collectors and the coordinator | The database login, and Base Sepolia's address |
+| `collector.env` | The four collectors and the coordinator | The database login, and Base's address (Base Sepolia's on testnet) |
 | `owner.env` | The `init` job | The login that creates and updates the tables: `owner-dsn` if you have one, otherwise the same as `database-dsn` |
 | `network.env` | `pool-compose` | The network's values that the stack's programs are started with |
 | `release-manifest.json`, `install_worker_v2.py` | The API and the coordinator | The **release manifest**: which pool and worker versions belong together, and the worker installer members download (see Part 2) |
@@ -1107,7 +1107,8 @@ reports: Up 1 minute
 web-assets: Exited (0) 1 minute ago
 ```
 
-and, from the three one-off jobs:
+and, from the one-off jobs (Docker Compose's spacing after the names may
+differ):
 
 ```
 init-1        | 29 migrations applied, 7 ledger accounts open
@@ -1788,7 +1789,8 @@ The everyday commands, all run as root:
 | Restart one service, for example after changing its settings file | `pool-compose restart api` |
 | Stop the whole pool | `pool-compose stop` |
 | Start it again, in order | `pool-compose up -d` |
-| Write the settings files again after changing `/root/openpool-deploy.env` | `pool-compose setup`, then restart the services it changed |
+| Write the settings files again after changing `/root/openpool-deploy.env` | `pool-compose setup`, then restart the services it changed. If it wrote anything under `nginx/` (it refreshes Cloudflare's address list every time), also `pool-compose restart nginx` |
+| Replace the certificate, for example before it expires | Put the new files in `/etc/openpool/tls/` as in Step 7, run `pool-compose setup --check`, then `pool-compose restart nginx` |
 | Check every settings file and the certificate | `pool-compose setup --check` |
 
 A service you stop yourself stays stopped, even across a server restart,
@@ -1938,15 +1940,18 @@ and images. Then:
    stay as they are;
 3. run setup's check;
 4. start the stack. Docker Compose replaces every pool container with one
-   from the new images (nginx's stays, unless its image or settings changed); `init` applies the new release's migrations, and `web-assets` adds
-   its website files, keeping the old ones. The pool is unavailable for the half-minute or so this takes.
+   from the new images; `init` applies the new release's migrations, and
+   `web-assets` adds its website files, keeping the old ones. The pool is
+   unavailable for the half-minute or so this takes;
+5. restart nginx, so it reads the settings setup has just rewritten. Docker
+   Compose doesn't restart it for changed settings files by itself.
 
 Each runs only if the one before it worked:
 
 ```sh
 . /root/openpool-upgrade.env
 install -m 0700 /opt/openpool/releases/$NEW_COMMIT/deploy/compose/pool-compose /usr/local/sbin/pool-compose && \
-  pool-compose setup && pool-compose setup --check && pool-compose up -d
+  pool-compose setup && pool-compose setup --check && pool-compose up -d && pool-compose restart nginx
 ```
 
 Setup prints `wrote` for each file that changed, for example
@@ -2016,4 +2021,5 @@ cp -a $B/openpool-deploy.env /root/
 cp -a $B/pool-compose /usr/local/sbin/
 cp -a $B/openpool/. /etc/openpool/
 pool-compose up -d
+pool-compose restart nginx
 ```
