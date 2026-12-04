@@ -11,6 +11,8 @@ about the deployment and the documentation.
 - [x] A simple practice database for testnet, on its own page
 - [x] A glossary of the pool's own words, in plain English ([GLOSSARY.md](GLOSSARY.md))
 - [x] A note in the README for AI agents, and a "start here" path for people
+- [x] An operator handbook: the operator's jobs, when and where
+      ([OPERATOR_HANDBOOK.md](OPERATOR_HANDBOOK.md))
 - [ ] Bring the deployment notes ([MAINNET_DEPLOYMENT.md](MAINNET_DEPLOYMENT.md))
       into the guide wherever the guide doesn't cover them yet, in plain
       English. Done so far: disk sizing on mainnet, a fresh wallet per pool,

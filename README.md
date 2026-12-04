@@ -50,6 +50,8 @@ Start here, in plain English:
   step by step, on TIG mainnet or testnet
 - [Practice database](docs/TESTNET_PRACTICE_DATABASE.md): the simplest
   database for a testnet pool
+- [Operator handbook](docs/OPERATOR_HANDBOOK.md): what the operator does,
+  when, and where, once the pool is running
 - [Glossary](docs/GLOSSARY.md): the pool's own words, each explained in a
   sentence or two
 - [Roadmap](docs/ROADMAP.md): what is not implemented or validated yet, and

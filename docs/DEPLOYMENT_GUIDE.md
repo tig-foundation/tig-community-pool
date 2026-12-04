@@ -13,7 +13,8 @@ free.
 
 The pool has a vocabulary of its own (collateral, spending cap, custody,
 settlement and so on). The [glossary](GLOSSARY.md) explains each word in a
-sentence or two.
+sentence or two. Once the pool is running, the
+[operator handbook](OPERATOR_HANDBOOK.md) lists the operator's jobs.
 
 The guide has two stages:
 
