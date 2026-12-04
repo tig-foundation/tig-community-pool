@@ -21,10 +21,6 @@ x-pool: &pool
   cap_drop: [ALL]            # like CapabilityBoundingSet= (empty)
   security_opt: [no-new-privileges:true]   # like NoNewPrivileges=true
   pids_limit: 48             # like TasksMax=48
-  # Like Slice=openpool.slice: every pool program shares one budget of
-  # processor and memory (1.5 cores, 2 GB), defined in the release's
-  # deploy/systemd/openpool.slice. pool-compose installs that file before
-  # anything starts; without it systemd would make the slice with no limits.
   cgroup_parent: openpool.slice
 
 # Shared by the four collectors: everything above, plus their settings file,
