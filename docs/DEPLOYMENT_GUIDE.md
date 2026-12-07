@@ -2116,10 +2116,10 @@ install -m 0700 /opt/openpool/releases/$NEW_COMMIT/deploy/compose/pool-compose /
 
 Setup prints `wrote` for each file that changed, for example
 `release-manifest.json` and `service.json`, and `unchanged` (or `kept`, for
-the certificate's key) for the rest. The first three lines are about the
+the certificate's key) for the rest. The first five lines are about the
 files in `/etc/systemd/system/`: `unchanged`, unless the new release changed
 the pool's processor and memory budget (which then applies to the running
-pool at once) or the nightly job's files.
+pool at once), or the nightly job's or the health check's files.
 
 If the nightly clean-up happens to be running, `pool-compose up` says
 `waiting for the nightly clean-up to finish...` and starts as soon as it
@@ -2159,6 +2159,13 @@ cd; rm -rf $D
 ```
 
 Expected: `installer accepts the pool:` followed by the new worker tag.
+
+> [!NOTE]
+> **Until the worker release that calls `/api/...` is published, this check
+> fails** with `HTTP Error 404`. The pool now serves its API at `/api/...`,
+> and worker releases up to `mainnet-community-pool-worker-20261120` still
+> call `/api/v2/...`. Members can't install or run the worker until the
+> paired worker release is updated.
 
 Finally, open the operator page: block observation, Wallet reconciliation
 and Submission fee funding should look as they did before the upgrade. For a
