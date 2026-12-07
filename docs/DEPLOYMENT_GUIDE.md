@@ -63,7 +63,7 @@ The guide has two stages:
 | [Step 16](#step-16-open-the-pool-to-members-money) | Switch on member deposits and withdrawals; on mainnet, fund the fee balance |
 | [Step 17](#step-17-switch-on-submissions-and-new-work) | Switch on submissions and new work |
 | [Looking after the stack](#looking-after-the-stack) | Everyday commands: status, logs, restarts, settings |
-| [Backups and clean-up](#backups-and-clean-up) | The nightly database copy, old evidence cleared away, a second machine, restoring |
+| [Backups and clean-up](#backups-and-clean-up) | Who backs up the database, old evidence cleared away every night, a lost server |
 | [Step 18](#step-18-upgrade-to-a-new-release) | Install a new pool and worker release, with a way back |
 
 **Shaded command blocks.** Command blocks with a light red background and a
@@ -249,7 +249,7 @@ rough figures.
 | What | In this guide | For production |
 |---|---|---|
 | **The database** | On testnet, a simple practice container ([Step 5](#step-5-the-database)) | A database run to production standards: separate logins, tested backups in another location, monitoring, for example at a commercial PostgreSQL provider. See the caution box in Step 5 |
-| **Backups and a second server** | A nightly database copy, and how to restore it ([Backups and clean-up](#backups-and-clean-up)) | The copies sent every night to a second machine in another location that can take over (a second folder on the same server doesn't count), or a trusted database provider's own backups as well |
+| **Backups** | None: the practice database has no backups ([Backups and clean-up](#backups-and-clean-up)) | The database provider's own backups, or, if you host the database yourself, your own backups to a second machine in another location, restored from at least once (a second folder on the same server doesn't count) |
 | **Server security and secrets** | Not covered | A firewall, locked-down SSH, and the pool's logins, passwords, API key and operator token kept in a proper secrets store, with a safe copy somewhere other than the server |
 | **Cloudflare and its certificate** | Set up by hand ([Step 7](#step-7-cloudflare-and-the-certificate)) | The same, plus a reminder to replace the certificate before it expires, since nothing renews it automatically |
 
@@ -259,12 +259,12 @@ rough figures.
 |---|---|
 | **Alerts** | Getting the pool's health sent to you by email, chat or a pager is up to you; until then, someone has to check it by hand |
 | **How long to keep records, and how much disk** | Measure how fast the pool's records grow, then choose how long to keep them and how big the disks must be |
-| **Extra copies of the evidence** | Whether the backup server also keeps a full copy of everything the pool has read from TIG, and whether it reads from TIG by itself too |
+| **Extra copies of the evidence** | Whether a second server also keeps a full copy of everything the pool has read from TIG, and whether it reads from TIG by itself too |
 | **Money settings** | The spending limit, the operator's income wallet and reserve, CPU and/or GPU, and the TIG runtime version |
 
 Some jobs aren't built into the pool yet and are done by hand, on testnet as
 well as on mainnet: claiming TIG rewards and recording them, parts of round
-settlement, ledger corrections, and taking over on the backup server. The
+settlement, ledger corrections, and moving the pool to a new server. The
 full list is in [ROADMAP.md](original/ROADMAP.md).
 
 ## Stage 1: prepare
@@ -447,7 +447,7 @@ small tools later steps use.
 
 ```sh
 apt-get update
-apt-get install -y docker.io docker-compose-v2 docker-buildx git curl openssl rsync ca-certificates python3
+apt-get install -y docker.io docker-compose-v2 docker-buildx git curl openssl ca-certificates python3
 systemctl enable --now docker
 
 # check: four version lines, then "active" and "systemd"
@@ -621,13 +621,13 @@ everything, and writes `database-dsn` for it. It takes a few minutes.
 > is recommended over hosting it yourself,** for example
 > [Tiger Data](https://www.tigerdata.com/). It takes care of most of the
 > list above: its own backups, replacement hardware, monitoring and updates.
-> The pool's nightly copy ([Backups and clean-up](#backups-and-clean-up))
-> still runs, and gives you a copy outside the provider too.
+> The pool takes no backups of its own
+> ([Backups and clean-up](#backups-and-clean-up)).
 >
-> **If you host the database yourself,** routine backups to a second
-> machine in another place are not optional: the pool's nightly copy, sent
-> to that machine every night, and a rehearsed way to restore it there and
-> carry on. [Backups and clean-up](#backups-and-clean-up) covers both. The
+> **If you host the database yourself, back it up yourself:** routine
+> backups to a second machine in another place are not optional, with a
+> rehearsed way to restore them and carry on. The pool can't do this for
+> you. The
 > [deployment notes](original/MAINNET_DEPLOYMENT.md) describe what else the pool
 > expects.
 
@@ -720,7 +720,7 @@ table above. On the way it:
 - installs the pool's processor and memory budget, the release's
   `openpool.slice` (see
   [How the pool runs in Docker](#how-the-pool-runs-in-docker)), and the two
-  files of the nightly backup job, `openpool-nightly.service` and
+  files of the nightly clean-up job, `openpool-nightly.service` and
   `openpool-nightly.timer`, which you switch on later
   ([Backups and clean-up](#backups-and-clean-up)). These three files go in
   `/etc/systemd/system/`, outside `/etc/openpool/`, because systemd reads them
@@ -1612,9 +1612,9 @@ each hash.
 
 ## Step 16: open the pool to members' money
 
-Before members' money comes in, switch on the nightly backup
-([Backups and clean-up](#backups-and-clean-up)), so there is always a recent
-copy of the pool's records.
+Before members' money comes in, make sure the database is backed up (by
+your provider, or by you if you host it), and switch on the nightly
+clean-up ([Backups and clean-up](#backups-and-clean-up)).
 
 Until now the pool has turned away anything to do with members' TIG. This
 step switches on **member funds** (`funds_enabled` in `service.json`). After
@@ -1837,64 +1837,32 @@ refuse to start with different ones.
 
 ## Backups and clean-up
 
-Every night the pool can do two jobs, one after the other:
+**The pool takes no backups of its own.** Its records live in the database,
+and backing that up is the database's job:
 
-1. **A copy of the whole database.** It is made with PostgreSQL's own tool
-   from one consistent moment, so the pool keeps working while it runs. The
-   copy is read back in full to check it, then kept in a backups folder on
-   the server, with a small record of when it was taken and which database
-   it came from. The newest three copies are kept.
-2. **Clearing away old evidence.** The pool keeps a raw copy of everything it
-   reads from TIG and Base, and that is what fills the disk. This job
-   deletes what is old and no longer needed, under the pool's retention
-   rules, and only what the latest checked copy covers. The pool's permanent
-   records (balances, the ledger, credit, benchmarks, collateral,
-   settlements) are never touched.
+- **With a database provider** (for example TigerData), the provider keeps
+  the backups. Check what your plan includes: how often, how long they are
+  kept, and how a restore works.
+- **If you host the database yourself, back it up yourself**, to a second
+  machine in another place, and practise restoring it. The pool can't do
+  this for you.
+- **The practice database** on testnet has no backups. Losing it loses the
+  testnet pool, which only matters for practice.
 
-If you name a second machine, the night's copy is also sent there. If that
-machine can't be reached, the copy stays on the server, the job says so, and
-the next night tries again; the pool itself never waits for it.
-
-The copy is a backup of last night's state. If the server is lost, the day's
-changes since then are rebuilt by comparing with the blockchain (see
+Keep a safe copy of the server's settings too: `/root/openpool-deploy.env`
+and the `/etc/openpool` folder. A new server needs both (see
 [If the pool's server is lost](#if-the-pools-server-is-lost)).
 
-### Part 1: where the copies go
+**What the pool does every night is clear away old evidence.** The pool
+keeps a raw copy of everything it reads from TIG and Base, and that is what
+fills the disk. The nightly job deletes what is old and no longer needed,
+under the pool's retention rules: raw blocks are kept for four rounds,
+wallet and fee captures for 30 days, and nothing is deleted that a round not
+settled yet still needs. The pool's permanent
+records (balances, the ledger, credit, benchmarks, collateral, settlements)
+are never touched.
 
-By default the copies are kept in `/var/lib/openpool/backups` on the pool's
-server. That protects against mistakes, not against losing the server: **a
-production pool also needs them on a second machine in another place.** To
-change the defaults, add any of these lines to `/root/openpool-deploy.env`:
-
-| Line | Meaning | Default |
-|---|---|---|
-| `BACKUP_DESTINATION=backup@backup-host.example.org:/srv/openpool-backups/` | Where to send each night's copy: an account on the second machine and a folder there, ending in `/` | Not sent anywhere |
-| `BACKUP_DIR=/var/lib/openpool/backups` | The backups folder on this server; ideally on a disk of its own | `/var/lib/openpool/backups` |
-| `BACKUP_KEEP=3` | How many copies to keep on this server | 3 |
-| `BACKUP_MIN_FREE_GB=5` | How much free space must be left after a copy; below that the job refuses and writes nothing | 5 |
-
-**For the second machine,** the pool's server sends the copies as root over
-SSH, without a password. On the second machine, create an ordinary account
-(for example `backup`) and the folder, owned by it. On the pool's server,
-make root's SSH key if it has none:
-
-```sh
-test -f /root/.ssh/id_ed25519 || ssh-keygen -t ed25519 -N '' -f /root/.ssh/id_ed25519
-cat /root/.ssh/id_ed25519.pub
-```
-
-Add the line it prints to the second machine's
-`/home/backup/.ssh/authorized_keys`. Then connect once from the pool's server,
-so it learns the second machine's identity; answer `yes` when asked:
-
-```sh
-ssh backup@backup-host.example.org true
-```
-
-The second machine keeps every copy it receives; delete old ones there as
-you see fit.
-
-### Part 2: switch it on
+### Switch the clean-up on
 
 Setup has already installed the job's two files (Step 6). Switch the timer
 on, and run the job once now to see it work:
@@ -1905,66 +1873,20 @@ pool-compose nightly
 ```
 
 It runs at about 03:30 UTC every night from now on. Its output ends with the
-clean-up's record, a line of text in braces.
+clean-up's record, a line of text in braces. Its `backup_proof` part says
+`"kind": "none"`: the pool relied on no backup of its own.
 
-**Check.** The copy, its record, and the timer:
+**Check.** The timer shows when it runs next:
 
 ```sh
-ls -l /var/lib/openpool/backups
-cat /var/lib/openpool/backups/latest.json
 systemctl list-timers openpool-nightly.timer --no-pager
 ```
 
-Expected: a file `openpool-<date and time>.dump` and its `.json`, plus
-`latest.json`; the record says `"verified": true`; and the timer shows when it
-runs next.
-
 Each morning, `systemctl status openpool-nightly.service` shows how last
-night went. It reports a failure if the copy failed (then nothing was
-cleaned up either), or if the copy couldn't be sent to the second machine
-(the copy itself is fine and stays on the server).
+night went.
 
 The job and an upgrade never run at the same time: whichever starts second
 waits (an upgrade) or stops and tries again the next night (the job).
-
-### Part 3: practise a restore
-
-A backup is only as good as a restore from it, so practise one, here or on
-the second machine. The restore command **only ever restores into an empty
-database**: it refuses one that already holds the pool's tables, so it can't
-overwrite a running pool.
-
-On testnet, start a throwaway empty database next to the practice one:
-
-<!-- testnet-only -->
-```sh
-docker run -d --name restore-test --network openpool \
-  -e POSTGRES_USER=openpool -e POSTGRES_PASSWORD=restore-test -e POSTGRES_DB=openpool \
-  postgres:18.4-trixie
-```
-
-Wait ten seconds, then restore the newest copy into it. The name of the copy
-is the `file` in `latest.json`; put it in place of the example:
-
-```sh
-pool-compose run --rm -e RESTORE_DSN=postgresql://openpool:restore-test@restore-test:5432/openpool \
-  restore openpool-2026-12-05T033012Z.dump
-```
-
-With your own database, create a new, empty database there and put its
-login line after `RESTORE_DSN=` instead.
-
-Expected: `restored openpool-….dump`, then a summary such as
-`29 migrations, 12 members, 7 accounts, 340 journals`. It should match the
-running pool at the time of the copy. Then remove the throwaway database:
-
-<!-- testnet-only -->
-```sh
-docker rm -f restore-test
-```
-
-If the restore stops with `the copy's fingerprint doesn't match its proof`,
-that copy is damaged: try the one before.
 
 ### If the pool's server is lost
 
@@ -1972,26 +1894,29 @@ that copy is damaged: try the one before.
    change the database's passwords (with a provider, at the provider) so it
    can't write any more.
 2. **Set up a new server** from this guide, with the same settings file and
-   the same `/etc/openpool` files (from your safe copy), up to Step 8.
+   the same `/etc/openpool` files (from your safe copy), up to Step 8. The
+   settings file keeps its `TIG_START_HEIGHT` and `BASE_START_HEIGHT` lines:
+   **never change them.**
 3. **The database:**
    - With a provider, or a database on another machine that is still fine,
-     there is nothing to restore: point `database-dsn` at it as before.
-   - If the database was on the lost server, make a new, empty one on the new
-     server (the practice database's page, on testnet) and restore the newest
-     copy from the second machine into it, as in Part 3 but without
-     `RESTORE_DSN`: copy the `.dump` and its `.json` into
-     `/var/lib/openpool/backups` first. If your database has separate logins
-     for the tables and the programs, apply the release's
-     `deploy/templates/grant-runtime-observer-privileges.sql` afterwards.
-4. **Start the pool** as in Step 9, **without** the `FIRST_START` line: the
-   database already holds the pool's records. Keep new work paused.
-5. **Before resuming, compare the books with the blockchain.** A copy is last
-   night's state: deposits, payouts and fee top-ups since then are missing
-   from it. Check the operator page's Wallet reconciliation and Submission
-   fee funding, and record anything that happened since the copy; ask before
-   going further if something doesn't match.
+     point `database-dsn` at it as before.
+   - If the database was on the lost server, restore your own latest backup
+     into a new database first, and point `database-dsn` at that. Without a
+     backup, the pool's records are gone.
+4. **Start the pool with `pool-compose up -d`,** not with Step 9's command,
+   and **without** the `FIRST_START` line: the database already holds the
+   pool's records. Step 9's command would work out new start heights,
+   because the new server's volumes are empty, and the collectors refuse to
+   start with heights different from the ones the database recorded. Keep
+   new work paused.
+5. **Before resuming, compare the books with the blockchain,** if the
+   database was restored from a backup: deposits, payouts and fee top-ups
+   since that backup are missing from it. Check the operator page's Wallet
+   reconciliation and Submission fee funding, and record anything that
+   happened since the backup; ask before going further if something doesn't
+   match.
 6. **Point Cloudflare at the new server** (Step 7) and switch the nightly job
-   back on (Part 2).
+   back on ([Switch the clean-up on](#switch-the-clean-up-on)).
 
 ## Step 18: upgrade to a new release
 
@@ -2138,9 +2063,9 @@ files in `/etc/systemd/system/`: `unchanged`, unless the new release changed
 the pool's processor and memory budget (which then applies to the running
 pool at once) or the nightly job's files.
 
-If the nightly backup happens to be running, `pool-compose up` says
-`waiting for the nightly backup and clean-up to finish...` and starts as soon
-as it has: an upgrade's database changes and a backup never run at the same
+If the nightly clean-up happens to be running, `pool-compose up` says
+`waiting for the nightly clean-up to finish...` and starts as soon as it
+has: an upgrade's database changes and the clean-up never run at the same
 time.
 If setup or its check stops, nothing has been restarted: the pool still runs
 the old release. Correct what it names and run the block again, or

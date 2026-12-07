@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """Expire bounded-life evidence under the recorded retention policy.
 
-Reads the admin DSN from OPENPOOL_DATABASE_DSN. Requires a verified backup
-record unless --dry-run: the nightly database copy's latest.json (which must
-belong to this database), or the two-host recovery host's latest.json;
-nothing captured after that backup started is expired. See
-docs/original/EVIDENCE_RETENTION.md.
+Reads the admin DSN from OPENPOOL_DATABASE_DSN. The Docker stack takes no
+backups of its own, so by default the run relies on none: the retention
+policy alone sets the floors. On the two-host install, --backup-proof names
+the recovery host's latest.json, and nothing captured after that backup
+started is expired. See docs/original/EVIDENCE_RETENTION.md.
 """
 
 import argparse
@@ -23,7 +23,7 @@ from openpool.database import Database
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--backup-proof", help="latest.json of a verified base backup")
+    parser.add_argument("--backup-proof", help="latest.json of a verified base backup (two-host install only)")
     parser.add_argument("--max-proof-age-hours", type=float, default=36)
     parser.add_argument("--policy", help="JSON file overriding retention.POLICY values")
     parser.add_argument("--spool", action="append", default=[], help="a block spool directory on this host to prune too")
@@ -43,12 +43,9 @@ def main(argv=None):
     if args.policy:
         policy.update(json.loads(Path(args.policy).read_text()))
     if args.backup_proof:
-        proof = retention.backup_proof(args.backup_proof, now=now, max_age_hours=args.max_proof_age_hours,
-                                       installation=retention.installation(database))
-    elif args.dry_run:
-        proof = {"snapshot": None, "completed_at_utc": None, "covered_until": now.isoformat(), "source_host": None, "files": None}
+        proof = retention.backup_proof(args.backup_proof, now=now, max_age_hours=args.max_proof_age_hours)
     else:
-        parser.error("--backup-proof is required unless --dry-run")
+        proof = retention.no_backup(now)
     capture_spools = []
     for value in args.capture_spool:
         table, separator, directory = value.partition("=")

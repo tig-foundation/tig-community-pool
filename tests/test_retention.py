@@ -1,11 +1,15 @@
+import contextlib
 from copy import deepcopy
 from datetime import datetime, timedelta, timezone
 import gzip
 import hashlib
+import importlib.util
+import io
 import json
 import os
 from pathlib import Path
 import tempfile
+from unittest import mock
 import uuid
 
 from psycopg2.extras import Json
@@ -67,30 +71,31 @@ class RetentionTests(DatabaseCase):
             with self.assertRaisesRegex(ProtocolDataError, "too old"):
                 retention.backup_proof(path, now=now + timedelta(days=3))
 
-    def test_nightly_copy_proof_must_belong_to_this_database(self):
-        now = datetime(2026, 10, 8, 12, tzinfo=timezone.utc)
-        mine = retention.installation(self.db)
-        self.assertRegex(mine, r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{6}Z$")
-        self.assertEqual(retention.installation(self.db), mine)
-        with tempfile.TemporaryDirectory() as directory:
-            path = Path(directory) / "latest.json"
-            good = {"kind": "logical-dump", "snapshot": "2026-10-08T033000Z",
-                    "completed_at_utc": "2026-10-08T03:34:00+00:00", "verified": True,
-                    "installation": mine, "file": "openpool-2026-10-08T033000Z.dump"}
-            path.write_text(json.dumps(good))
-            proof = retention.backup_proof(path, now=now, installation=mine)
-            self.assertEqual((proof["kind"], proof["covered_until"]), ("logical-dump", "2026-10-08T03:30:00+00:00"))
-            for changes, message in (({"installation": "2020-01-01T00:00:00.000000Z"}, "different pool database"),
-                                     ({"verified": False}, "verified")):
-                with self.subTest(changes=changes):
-                    path.write_text(json.dumps({**good, **changes}))
-                    with self.assertRaisesRegex(ProtocolDataError, message):
-                        retention.backup_proof(path, now=now, installation=mine)
-            path.write_text(json.dumps(good))
-            with self.assertRaisesRegex(ProtocolDataError, "different pool database"):
-                retention.backup_proof(path, now=now)
-            with self.assertRaisesRegex(ProtocolDataError, "too old"):
-                retention.backup_proof(path, now=now + timedelta(days=2), installation=mine)
+    def test_without_a_pool_backup_the_policy_alone_sets_the_floor(self):
+        # The Docker stack takes no backups of its own: evidence counts as covered up to now,
+        # so the round cap alone sets the floor, and the run records that no backup stood behind it.
+        self.record(range(8, 32))
+        now = datetime.now(timezone.utc)
+        record = retention.run(self.db, proof=retention.no_backup(now), now=now)
+        self.assertEqual(record["floors"]["block_height"], 15)
+        self.assertEqual(record["counts"]["expired_capture_manifests"], 8)
+        newest = self.row("SELECT backup_proof FROM retention_runs ORDER BY created_at DESC LIMIT 1")["backup_proof"]
+        self.assertEqual(newest["kind"], "none")
+        self.assertEqual(newest["covered_until"], now.isoformat())
+
+    def test_retention_tool_runs_without_a_backup_proof(self):
+        # On a pool with no blocks yet, the nightly run records itself and expires nothing.
+        tool = Path(__file__).resolve().parents[1] / "tools/retain_evidence.py"
+        spec = importlib.util.spec_from_file_location("retain_evidence_fixture", tool)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        with mock.patch.dict(os.environ, {"OPENPOOL_DATABASE_DSN": self.db.dsn}), \
+                contextlib.redirect_stdout(io.StringIO()) as output:
+            self.assertEqual(module.main([]), 0)
+        record = json.loads(output.getvalue())
+        self.assertEqual(record["backup_proof"]["kind"], "none")
+        self.assertFalse(any(record["counts"].values()), record["counts"])
+        self.assertEqual(self.row("SELECT count(*) AS n FROM retention_runs")["n"], 1)
 
     def test_raw_blocks_expire_at_the_round_cap_and_derived_credit_stays(self):
         # Rounds are four blocks long in the fixture: heights 8..31 are rounds 3..8.

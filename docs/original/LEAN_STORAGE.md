@@ -140,8 +140,10 @@ compact format; rollback must retain a reader that understands it.
    snapshots. Original immutable block identities stay unchanged. Held blocks
    retain raw evidence. Review held reasons; `--after-height` continues past a
    reviewed batch without declaring held blocks converted.
-2. Wait for a verified base backup containing those replacements.
-3. Run with that `--backup-proof` and `--prune`. A raw copy expires only after
+2. On the two-host install, wait for a verified base backup containing those
+   replacements. The Docker stack takes no backups of its own; there the
+   next step runs without `--backup-proof` and relies on none.
+3. Run with that `--backup-proof` (if any) and `--prune`. A raw copy expires only after
    the compact replacement is backed, the block is credited/reconciled, and no
    unresolved conflict exists. Any ordering resolution must also be backed.
    Identity rows stay; payload/provenance become tombstones.

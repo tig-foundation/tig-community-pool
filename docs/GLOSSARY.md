@@ -334,6 +334,10 @@ here.
 
 ## Hosts and backups
 
+The Docker stack takes no backups of its own (the database provider, or the
+operator, backs up the database). These words come from the older two-host
+installation described in `docs/original/`.
+
 - **Primary host.** The server the pool runs on.
 - **Recovery host.** A second server, elsewhere, that keeps verified backups
   so the pool can be rebuilt if the primary is lost. Its own pool programs

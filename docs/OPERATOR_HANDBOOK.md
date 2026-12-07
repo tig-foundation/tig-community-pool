@@ -12,7 +12,7 @@ exact clicks and fields. Setting the pool up is in the
 |---|---|
 | **The operator page** (`/operator` on the pool's website, opened with the operator token) | Almost everything day to day: reviewing, approving, recording and checking |
 | **MetaMask, with the pool wallet** | Every transfer out of the pool: withdrawals, fee top-ups, your own income |
-| **The server** (`pool-compose` and the files in `/etc/openpool/`) | Switches, settings, releases, backups. Often a separate server maintainer does this part |
+| **The server** (`pool-compose` and the files in `/etc/openpool/`) | Switches, settings, releases, the nightly clean-up. Often a separate server maintainer does this part |
 
 **The one rule: the pool never sends money; you do.** For every payment, the
 operator page prepares the exact instructions (recipient, amount, transaction
@@ -32,8 +32,8 @@ transfer really happened. Until it has checked, the money stays set aside.
 | [Collect a round's rewards](#every-round-rewards-and-collateral) | Every round | Outside the pool (TIG's reward contract) | No: outside the pool by design |
 | [Settle a round, return its collateral](#every-round-rewards-and-collateral) | Every round | Operator page, after earlier steps | **Not yet**: needs a maintainer working in the code |
 | [Take your own income](#your-own-income) | When you choose | Operator page, then MetaMask | Yes |
-| [Check last night's backup](#every-day-the-daily-check) | Daily | Server | No: `systemctl status openpool-nightly.service` |
-| [Switches, settings, releases, restores](#server-jobs) | Occasionally | Server | No: server only |
+| [Check last night's clean-up](#every-day-the-daily-check) | Daily | Server | No: `systemctl status openpool-nightly.service` |
+| [Switches, settings, releases, a new server](#server-jobs) | Occasionally | Server | No: server only |
 
 ## Before you open the pool
 
@@ -63,18 +63,19 @@ for:
   **uncertain**.
 - **Collateral awaiting finalization** that's growing old.
 
-The operator page doesn't show the server's health: disk space, backups and
+The operator page doesn't show the server's health: disk space, the clean-up and
 failed services need the server maintainer (or, later, alerts).
 
-**Check last night's backup.** On the server,
-`systemctl status openpool-nightly.service` shows whether the nightly database
-copy and clean-up worked, and whether the copy reached the second machine
-([deployment guide](DEPLOYMENT_GUIDE.md#backups-and-clean-up)). If the copy
-failed, nothing old was cleared away either.
+**Check last night's clean-up.** On the server,
+`systemctl status openpool-nightly.service` shows whether the nightly
+clean-up of old evidence worked
+([deployment guide](DEPLOYMENT_GUIDE.md#backups-and-clean-up)). The pool
+takes no database backups of its own: the database provider does, or you do
+if you host the database yourself.
 
 **Watching the disk is your job.** The pool keeps a copy of every block it
-records. The nightly clean-up clears away old copies once a checked backup
-covers them, but nothing stops the pool before the disk is full: if the disk
+records. The nightly clean-up clears away old copies under the pool's
+retention rules, but nothing stops the pool before the disk is full: if the disk
 fills, the database stops, and the pool with it. Check the free space
 regularly (`df -h /` on the server) and add disk well before it runs low. As a
 rough guide, measured on mainnet in December 2026, without the clean-up: a
@@ -173,9 +174,10 @@ Usually for the server maintainer, following your decisions:
 - **Upgrades** to a new release ([deployment guide, Step 18](DEPLOYMENT_GUIDE.md#step-18-upgrade-to-a-new-release)).
 - **Rare one-off commands**, for example changing how many missing blocks a
   round may have, or clearing a conflict between two recordings of a block.
-- **Backups:** the nightly copy and clean-up run by themselves once switched
-  on; the server maintainer sets up the second machine, practises a restore
-  now and then, and takes over on a new server if the old one is lost
+- **Backups:** the pool takes none of its own. The database provider backs
+  up the database, or the server maintainer does if it is self-hosted; the
+  maintainer also keeps a safe copy of the settings, and moves the pool to a
+  new server if the old one is lost
   ([deployment guide](DEPLOYMENT_GUIDE.md#backups-and-clean-up)).
 - **The certificate**, before it expires.
 - **Disk space:** checking it, and adding disk in good time (see the daily

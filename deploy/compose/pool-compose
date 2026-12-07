@@ -4,7 +4,7 @@
 #
 #   pool-compose setup            write the settings files from the deploy settings
 #   pool-compose setup --check    change nothing; report anything missing or wrong
-#   pool-compose nightly          the nightly job: database copy, off-server copy, retention
+#   pool-compose nightly          the nightly job: evidence clean-up (retention)
 #   pool-compose <compose command>, for example: up -d, ps -a, logs api
 #
 # It reads the deploy settings file, uses the stack file of the release that
@@ -15,7 +15,6 @@ SETTINGS=/root/openpool-deploy.env
 . "$SETTINGS"
 CONFIG=${POOL_CONFIG_DIR:-/etc/openpool}
 RELEASE=/opt/openpool/releases/$POOL_COMMIT
-BACKUPS=${BACKUP_DIR:-/var/lib/openpool/backups}
 
 # The nightly job and anything that starts or changes the stack (an upgrade's
 # migrations in particular) never run at the same time: they share this lock.
@@ -68,7 +67,7 @@ take_lock() {
     exec 9>"$LOCK"
     if ! flock -n 9; then
         if [ "$1" = wait ]; then
-            echo "waiting for the nightly backup and clean-up to finish..." >&2
+            echo "waiting for the nightly clean-up to finish..." >&2
             flock -w 3600 9 || { echo "pool-compose stopped: the nightly job is still running after an hour" >&2; exit 2; }
         else
             echo "nightly stopped: another pool-compose job (perhaps an upgrade) is running; try again later" >&2
@@ -105,28 +104,8 @@ fi
 if [ "${1:-}" = nightly ]; then
     install_units pool-compose
     take_lock now
-    echo "== database copy"
-    compose run --rm backup </dev/null || { echo "nightly stopped: the database copy failed, so retention didn't run" >&2; exit 2; }
-    copy_failed=
-    if [ -n "${BACKUP_DESTINATION:-}" ]; then
-        # Off the server: the newest copy and its proof. If the other machine
-        # can't be reached, say so and carry on; the next night tries again.
-        # Older copies are never deleted there; that machine keeps its own.
-        latest=$(sed -n 's/.*"file": *"\([^"]*\)".*/\1/p' "$BACKUPS/latest.json")
-        echo "== copy to $BACKUP_DESTINATION"
-        if rsync -a --timeout=120 -e "ssh -o BatchMode=yes -o ConnectTimeout=20" \
-                "$BACKUPS/$latest" "$BACKUPS/${latest%.dump}.json" "$BACKUPS/latest.json" "$BACKUP_DESTINATION"; then
-            echo "copied $latest"
-        else
-            echo "couldn't copy the database copy to $BACKUP_DESTINATION; it stays on this server, and the next night tries again" >&2
-            copy_failed=yes
-        fi
-    fi
     echo "== evidence retention"
     compose run --rm retention </dev/null
-    if [ -n "$copy_failed" ]; then
-        exit 3
-    fi
     exit 0
 fi
 

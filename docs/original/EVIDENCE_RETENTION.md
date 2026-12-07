@@ -100,15 +100,13 @@ chunks expire only once every block up to it has.
    command on that host is printing the file.
 
 In the Docker installation, the nightly job (`pool-compose nightly`, see the
-[deployment guide](../DEPLOYMENT_GUIDE.md#backups-and-clean-up)) runs the
-`backup` job and then the `retention` job. The backup job writes its proof,
-`latest.json`, with `"kind": "logical-dump"`: a `pg_dump` copy that was read
-back in full, its start time as the snapshot, and the database's
-installation fingerprint (when its first migration was applied).
-`retention.backup_proof` accepts that kind only when the fingerprint matches
-the live database (`retention.installation`), so a proof from any other
-database never authorises expiry. The two-host base backup's proof is still
-accepted as before.
+[deployment guide](../DEPLOYMENT_GUIDE.md#backups-and-clean-up)) runs only
+the `retention` job. The Docker stack takes no database backups of its own
+(the database provider does, or the operator if the database is
+self-hosted), so the run passes no `--backup-proof` and records
+`retention.no_backup(now)`: `{"kind": "none", "covered_until": <now>}`. The
+policy alone then sets the floors. The two-host base backup's proof is still
+accepted with `--backup-proof`.
 
 ## Operating notes
 

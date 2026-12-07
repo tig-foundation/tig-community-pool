@@ -46,9 +46,9 @@ What follows from gaps 1–5:
 | # | Gap | Effect |
 |---|---|---|
 | 7 | **The "server is lost" procedure resets the start heights.** Its step 4 says "start as in Step 9", and Step 9 works out fresh heights whenever a spool volume is empty, which it always is on a new server | The blocks collector crash-loops with "collection start cannot change after initialization" (`block_observer.py:250`). **Run plain `pool-compose up -d` and keep the old heights instead** |
-| 8 | **Database permissions for separate logins are incomplete.** `grant-runtime-observer-privileges.sql` only grants the tables from migrations 018 onwards. Dumps are taken `--no-privileges` | With a separate `owner-dsn`, the programs can't read the core tables after setup or after a restore. A single shared login avoids this |
-| 9 | **Backups cover the database only, once a night.** There's no WAL streaming or point-in-time recovery. The spool volumes (evidence not yet in the database) and `/etc/openpool` (operator token, TLS key, DSNs, TIG key) are never backed up | Up to about 24 h of ledger lost on a disk failure, plus unrecorded evidence. Keep your own encrypted copy of `/etc/openpool` and `/root/openpool-deploy.env` |
-| 10 | **Retention runs even when the off-server copy failed or isn't configured** | Old evidence can be cleared against a copy that exists only on the same server |
+| 8 | **Database permissions for separate logins are incomplete.** `grant-runtime-observer-privileges.sql` only grants the tables from migrations 018 onwards. | With a separate `owner-dsn`, the programs can't read the core tables after setup or after a restore. A single shared login avoids this |
+| 9 | **The pool takes no backups of its own** (owner's decision). The database provider backs up the database, or you do if you host it. The spool volumes (evidence not yet in the database) and `/etc/openpool` (operator token, TLS key, DSNs, TIG key) are never backed up | A self-hosted database without your own backups is lost with the server. Keep your own encrypted copy of `/etc/openpool` and `/root/openpool-deploy.env` |
+| 10 | **Retention relies on no backup** (by design, since the pool takes none) | Raw evidence older than the policy is deleted whether or not the database provider's backups still hold it; check the provider keeps backups long enough if you may need old raw evidence |
 | 11 | **No monitoring.** `health_check.py`, `backup_health.py` and `recovery_health.py` call `systemctl` on the old unit names and use host paths, so they don't work on Docker. There's no alert for disk space, a lagging collector or certificate expiry | You must watch these by hand (see the daily check below) |
 | 12 | **Old-host tools don't work on Docker:** `backup.py`, `pending_evidence.py`, `config_backup.py`, `restore_backup.py`, `verify_evidence.py`. `route_custody_rpc.py` can't be deployed | Each needs a Docker version or removing |
 | 13 | **`pool-compose setup` overwrites some of your edits.** It rewrites the RPC URLs and `binary_hosts`, and drops any extra lines you added to the `.env` files it writes | Hand edits to those don't survive the next setup |
@@ -128,14 +128,13 @@ Header: `Authorization: Bearer <token>`.
 | Check settings without changing anything (file modes, DSNs, certificate, expiry within 30 days) | `pool-compose setup --check` |
 | Status and logs | `pool-compose ps -a` · `pool-compose logs --tail 50 <service>` · `logs -f` |
 | Start, stop, restart | `pool-compose up -d` · `stop` · `down` · `restart <service>` |
-| Nightly copy, off-server copy, retention (the timer runs it at 03:30) | `pool-compose nightly` (exit code 2 = the copy failed, 3 = the off-server copy failed) |
-| Restore a copy (into an **empty** database only) | `pool-compose run --rm [-e RESTORE_DSN=…] restore <copy>.dump` |
+| Nightly evidence clean-up (the timer runs it at 03:30) | `pool-compose nightly` (exit code 2 = another job holds the lock) |
 | Testnet free fee credit | `pool-compose run --rm testnet-credit` |
 | Migrations and web files | Automatic through the `init` and `web-assets` services on `up` (`FIRST_START=yes` exactly once) |
 
 Services: `api`, `blocks`, `reports`, `funding`, `custody`, `coordinator`,
-`nginx`, plus the one-off `init`, `web-assets`, `backup`, `restore`,
-`retention` and `testnet-credit`. **Never `pool-compose run api …` while the
+`nginx`, plus the one-off `init`, `web-assets`, `retention` and
+`testnet-credit`. **Never `pool-compose run api …` while the
 stack is up**: its fixed IP address makes it fail.
 
 ### F. Edit a config file, then restart
@@ -147,7 +146,7 @@ stack is up**: its fixed IP address makes it fail.
 | TIG API key | `submission.env` | `pool-compose up -d coordinator` (a restart doesn't re-read env files) |
 | Rotate the operator token | `runtime.env`, `OPENPOOL_OPERATOR_TOKEN` (32–128 random characters) | `pool-compose up -d api` |
 | Database login | `database-dsn` (and `owner-dsn`) | `pool-compose setup`, then `pool-compose up -d` |
-| Network, hosts, tags, pool name, backup destination | `/root/openpool-deploy.env` | `pool-compose setup`, `pool-compose up -d`, `pool-compose restart nginx` |
+| Network, hosts, tags, pool name | `/root/openpool-deploy.env` | `pool-compose setup`, `pool-compose up -d`, `pool-compose restart nginx` |
 | Renew the certificate | `tls/cloudflare-origin.pem` | `pool-compose setup --check`, then `pool-compose restart nginx` |
 
 Order for switching on: `funds_enabled`, then the fee top-up, then
@@ -203,8 +202,7 @@ mount. These look correct but weren't run against a live stack.
 3. Look for withdrawals to review, anything marked **uncertain**, and old
    collateral holds.
 4. On the server, check `systemctl status openpool-nightly.service`,
-   `df -h /`, `pool-compose ps -a` (everything up, `api` healthy), and that the
-   newest copy reached the second machine.
+   `df -h /` and `pool-compose ps -a` (everything up, `api` healthy).
 
 **When asked:** pay withdrawals (B). Record every ETH receipt the same day (A).
 
@@ -219,7 +217,7 @@ mount. These look correct but weren't run against a live stack.
 Today only step 2 and **Release** are possible.
 
 **Monthly or occasionally:** check the certificate's expiry
-(`setup --check`), rehearse a restore into a scratch database, update the
+(`setup --check`), check the database's backups (provider or your own), update the
 encrypted copy of `/etc/openpool`, and add disk ahead of growth (about
 8–65 GiB a month depending on size; it levels off once retention runs).
 
@@ -232,7 +230,7 @@ encrypted copy of `/etc/openpool`, and add disk ahead of growth (about
 | A collector restarting | `pool-compose logs --tail 50 blocks` (or `custody`) | Never change `TIG_START_HEIGHT`/`BASE_START_HEIGHT` once the collector has started |
 | Gaps or conflicting blocks | **Pause new work**, keep the evidence | Tools in G |
 | Website down | `pool-compose ps -a`, `logs nginx`/`api`, certificate expiry | Cloudflare routing |
-| Server lost | New server, same `/etc/openpool` and settings file, restore the newest copy into an empty database | **`pool-compose up -d` with the old heights** (not Step 9), compare the books with the chain, then resume |
+| Server lost | New server, same `/etc/openpool` and settings file, the same database (or your own backup of it, restored) | **`pool-compose up -d` with the old heights** (not Step 9), compare the books with the chain, then resume |
 
-Never restore an old copy over a running pool to undo a mistake: it erases
-newer money records.
+Never restore an old database backup over a running pool to undo a mistake:
+it erases newer money records.

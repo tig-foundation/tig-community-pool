@@ -5,7 +5,9 @@ whole-network selection references are kept only while an obligation can
 still need them. Ledger, credit, benchmark and
 settlement records are never expired. A run advances recorded floors, blanks
 payloads under them, removes chunks that only expired captures referenced,
-and records what it did. Nothing expires unless a verified backup covers it.
+and records what it did. Nothing expires past what the run's backup proof
+covers: a verified base backup on the two-host install, or ``no_backup`` (up to
+now) on the Docker stack, which takes no backups of its own.
 """
 
 from datetime import datetime, timedelta, timezone
@@ -35,38 +37,21 @@ def parse_time(value):
     return moment
 
 
-# Which pool database a backup belongs to: when its first migration was applied.
-# It is set once, on the pool's first start, and a restored copy keeps it, so a
-# backup proof from any other database never matches. The backup job
-# (tools/backup_database.sh) runs exactly this query, so both sides agree.
-INSTALLATION_SQL = ("SELECT to_char(min(applied_at) AT TIME ZONE 'UTC', "
-                    "'YYYY-MM-DD\"T\"HH24:MI:SS.US\"Z\"') AS installation FROM openpool.schema_migrations")
+def no_backup(now):
+    """The proof a run records when the pool keeps no backup of its own.
 
-
-def installation(database):
-    """The installation fingerprint of the pool database behind ``database``."""
-    with database.transaction() as cursor:
-        cursor.execute(INSTALLATION_SQL)
-        value = cursor.fetchone()["installation"]
-    if not value:
-        raise ProtocolDataError("the pool database has no applied migrations")
-    return value
-
-
-def backup_proof(path, *, now, max_age_hours=36, installation=None):
-    """A verified backup record; evidence captured before it started is covered.
-
-    Two kinds are accepted: the nightly database copy of the Docker setup
-    (``kind: logical-dump``), which must name the same installation as the
-    live database, and the older two-host base backup.
+    The Docker stack takes no database backups: the database provider does,
+    or the operator if the database is self-hosted. Evidence then counts as
+    covered up to ``now`` and the policy alone sets how far a run goes.
     """
+    return {"kind": "none", "snapshot": None, "completed_at_utc": None, "covered_until": now.isoformat(),
+            "source_host": None, "files": None}
+
+
+def backup_proof(path, *, now, max_age_hours=36):
+    """A verified base backup record from the two-host install; evidence captured before it started is covered."""
     data = json.loads(Path(path).read_text())
-    if data.get("kind") == "logical-dump":
-        if data.get("verified") is not True:
-            raise ProtocolDataError("backup proof is not a verified backup")
-        if installation is None or data.get("installation") != installation:
-            raise ProtocolDataError("backup proof belongs to a different pool database")
-    elif data.get("data_checksums_verified") is not True or data.get("wal_parse_verified") is not True:
+    if data.get("data_checksums_verified") is not True or data.get("wal_parse_verified") is not True:
         raise ProtocolDataError("backup proof is not a verified backup")
     completed = parse_time(data["completed_at_utc"])
     started = datetime.strptime(data["snapshot"], "%Y-%m-%dT%H%M%SZ").replace(tzinfo=timezone.utc)

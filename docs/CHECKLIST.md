@@ -103,27 +103,22 @@ Settings only changed by editing files on the server and restarting:
 
 ## Backups and recovery
 
-- [x] A nightly database copy in the stack (`pool-compose nightly`, run by a
-      systemd timer): checked, kept locally, sent to a second machine when
-      one is named (without ever making the pool wait), with a proof tied to
-      the database it came from
-- [x] Restoring a copy, only ever into an empty database, and practising it
-- [x] Taking over on a new server, written in the guide
-- [x] Never restoring an old database over a live pool (the restore refuses)
-- [ ] A copy of the evidence files not yet in the database (the pending-file
-      snapshot), adapted to Docker
+- [x] The pool takes no database backups of its own: the database provider
+      does, or the operator if the database is self-hosted (owner's
+      decision, 7 December 2026). The nightly job only clears away old
+      evidence
+- [x] Moving to a new server, written in the guide, keeping the start heights
 - [ ] A Docker-aware backup of the server's settings and secrets
-      (`/etc/openpool` and `/root/openpool-deploy.env`), encrypted
-- [ ] Up-to-the-minute restores for self-hosted databases (streaming every
-      change to the second machine), if nightly isn't enough
-- [ ] Rehearse a full takeover on testnet
-- [ ] What of BACKUP_OPERATIONS.md and PENDING_EVIDENCE_BACKUP.md (the
-      two-host design) still applies; the review is in the to-do notes
-      outside the repository
+      (`/etc/openpool` and `/root/openpool-deploy.env`), encrypted (later)
+- [ ] A copy of the evidence files not yet in the database (the pending-file
+      snapshot), adapted to Docker, if it's still wanted without backups
+- [ ] Decide what to do with the two-host backup tooling (`tools/backup.py`,
+      `restore_backup.py`, `pending_evidence.py` and the systemd units),
+      which the Docker stack doesn't use
 
 ## The Docker stack
 
-- [x] Evidence retention as part of the stack (nightly, after the copy)
+- [x] Evidence retention as part of the stack (nightly, with no backup of its own)
 - [ ] The health check as part of the stack (it still assumes systemd units)
 - [ ] Decide whether each container also gets its own memory limit: today one
       runaway program slows the whole pool instead of being stopped

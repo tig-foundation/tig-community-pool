@@ -1,8 +1,8 @@
-# The pool's nightly job: a database copy, then evidence retention
-# (pool-compose nightly). pool-compose setup installs this file; the timer
+# The pool's nightly job: evidence retention, the clean-up of old raw
+# evidence (pool-compose nightly). pool-compose setup installs this file; the timer
 # beside it runs it once a night.
 [Unit]
-Description=openpool nightly database copy and evidence clean-up
+Description=openpool nightly evidence clean-up
 Wants=network-online.target
 After=network-online.target docker.service
 
