@@ -1920,7 +1920,9 @@ waits (an upgrade) or stops and tries again the next night (the job).
    happened since the backup; ask before going further if something doesn't
    match.
 6. **Point Cloudflare at the new server** (Step 7) and switch the nightly job
-   back on ([Switch the clean-up on](#switch-the-clean-up-on)).
+   and the health check back on
+   ([Switch the clean-up on](#switch-the-clean-up-on),
+   [The health check](#switch-it-on)).
 
 ## The health check
 
@@ -2125,6 +2127,11 @@ If the nightly clean-up happens to be running, `pool-compose up` says
 `waiting for the nightly clean-up to finish...` and starts as soon as it
 has: an upgrade's database changes and the clean-up never run at the same
 time.
+**Coming from a release without the health check?** Setup has just
+installed its two files; switch its timer on once, as in
+[The health check](#switch-it-on):
+`systemctl enable --now openpool-health.timer`.
+
 If setup or its check stops, nothing has been restarted: the pool still runs
 the old release. Correct what it names and run the block again, or
 [go back](#going-back).

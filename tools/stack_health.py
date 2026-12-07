@@ -111,11 +111,13 @@ def main(argv=None):
     parser.add_argument('--free-bytes', type=int, help="free space on Docker's data filesystem; leave out when it couldn't be measured")
     parser.add_argument('--reserve-bytes', type=int, required=True)
     parser.add_argument('--certificate-enddate', help="openssl's notAfter value; leave out when there is no certificate")
+    parser.add_argument('--host-issue', action='append', default=[], help='a problem pool-compose found on the host')
     parser.add_argument('--containers', required=True, help='docker compose ps -a --format json output: a file, or - for stdin')
     args = parser.parse_args(argv)
     now = utcnow()
     ps_output = sys.stdin.read() if args.containers == '-' else Path(args.containers).read_text()
     issues, stop = disk_issues(args.free_bytes, args.reserve_bytes)
+    issues = list(args.host_issue) + issues
     try:
         services, found = container_issues(ps_output)
     except ValueError:

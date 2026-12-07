@@ -128,6 +128,19 @@ class MainTests(unittest.TestCase):
         self.assertIsNone(record['free_disk_bytes'])
         self.assertIs(record['stop_collectors'], False)
 
+    def test_host_issues_are_reported_first(self):
+        # Problems pool-compose found on the host (for example a bad setting) come through to the record.
+        with tempfile.TemporaryDirectory() as directory:
+            containers = Path(directory) / 'ps.json'
+            containers.write_text(json.dumps(running(*SERVICES)))
+            argv = ['--free-bytes', str(100 * GiB), '--reserve-bytes', str(25 * GiB), '--containers', str(containers),
+                    '--certificate-enddate', enddate(NOW + timedelta(days=90)), '--host-issue', 'first', '--host-issue', 'second']
+            with mock.patch.object(stack_health, 'database_record', return_value=({}, [])), \
+                    mock.patch.object(stack_health, 'utcnow', return_value=NOW), \
+                    contextlib.redirect_stdout(io.StringIO()) as output:
+                code = stack_health.main(argv)
+        self.assertEqual((code, json.loads(output.getvalue())['issues']), (1, ['first', 'second']))
+
     def test_main_reports_a_missing_certificate(self):
         code, record = self.run_main(100 * GiB, certificate=None)
         self.assertEqual((code, record['issues']), (1, ['origin certificate not found']))

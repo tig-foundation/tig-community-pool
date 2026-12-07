@@ -12,7 +12,8 @@
 # file names (POOL_COMMIT) and the network's values from network.env (written
 # by setup).
 set -eu
-SETTINGS=/root/openpool-deploy.env
+# POOL_COMPOSE_SETTINGS and POOL_HEALTH_STATUS_DIR exist for the tests only.
+SETTINGS=${POOL_COMPOSE_SETTINGS:-/root/openpool-deploy.env}
 . "$SETTINGS"
 CONFIG=${POOL_CONFIG_DIR:-/etc/openpool}
 RELEASE=/opt/openpool/releases/$POOL_COMMIT
@@ -115,15 +116,25 @@ if [ "${1:-}" = health ]; then
     # which runs in a throwaway pool container and adds the database checks.
     # It never waits for the nightly job's lock: it must run during it too.
     umask 077
-    STATUS=/var/lib/openpool/health
+    STATUS=${POOL_HEALTH_STATUS_DIR:-/var/lib/openpool/health}
     mkdir -p "$STATUS"
     chmod 0700 "$STATUS"
-    reserve=$(( ${HEALTH_DISK_RESERVE_GB:-25} * 1024 * 1024 * 1024 ))
+    # Problems found here go into the record as issues. Their text is fixed,
+    # so it is safe inside the fallback record's JSON below.
+    host_issue=
+    reserve_gb=${HEALTH_DISK_RESERVE_GB:-25}
+    case "$reserve_gb" in
+        ''|*[!0-9]*) host_issue="HEALTH_DISK_RESERVE_GB is not a whole number of GiB; using 25"; reserve_gb=25 ;;
+    esac
+    reserve=$(( reserve_gb * 1024 * 1024 * 1024 ))
     root=$(docker info --format '{{.DockerRootDir}}' 2>/dev/null) || root=/var/lib/docker
     free=$(df -B1 --output=avail "$root" 2>/dev/null | tail -n 1 | tr -d ' ')
     case "$free" in ''|*[!0-9]*) free= ;; esac
+    low=
+    [ -z "$free" ] || [ "$free" -ge "$reserve" ] || low=yes
     set -- --reserve-bytes "$reserve" --containers -
     [ -z "$free" ] || set -- "$@" --free-bytes "$free"
+    [ -z "$host_issue" ] || set -- "$@" --host-issue "$host_issue"
     certificate=$CONFIG/tls/cloudflare-origin.pem
     if [ -f "$certificate" ] && enddate=$(openssl x509 -enddate -noout -in "$certificate"); then
         set -- "$@" --certificate-enddate "${enddate#notAfter=}"
@@ -132,15 +143,19 @@ if [ "${1:-}" = health ]; then
     compose ps -a --format json | compose run --rm -T health python tools/stack_health.py "$@" \
         > "$STATUS/status.json.pending" || code=$?
     if [ ! -s "$STATUS/status.json.pending" ]; then
-        # The check itself couldn't run: still leave a record that says so.
-        printf '{"checked_at_utc": "%s", "free_disk_bytes": %s, "disk_reserve_bytes": %s, "issues": ["health check could not run"], "stop_collectors": %s, "external_notifications_configured": false}\n' \
-            "$(date -u +%Y-%m-%dT%H:%M:%S+00:00)" "${free:-null}" "$reserve" \
-            "$([ -n "$free" ] && [ "$free" -lt "$reserve" ] && echo true || echo false)" > "$STATUS/status.json.pending"
+        # The check itself couldn't run: still leave a record that says so,
+        # with what was found here.
+        issues='"health check could not run"'
+        [ -z "$host_issue" ] || issues="$issues, \"$host_issue\""
+        [ -z "$low" ] || issues="$issues, \"disk reserve below $reserve_gb GiB; blocks and reports collectors stopped; expand storage before resuming\""
+        printf '{"checked_at_utc": "%s", "free_disk_bytes": %s, "disk_reserve_bytes": %s, "issues": [%s], "stop_collectors": %s, "external_notifications_configured": false}\n' \
+            "$(date -u +%Y-%m-%dT%H:%M:%S+00:00)" "${free:-null}" "$reserve" "$issues" \
+            "$([ -n "$low" ] && echo true || echo false)" > "$STATUS/status.json.pending"
         [ "$code" != 0 ] || code=1
     fi
     mv "$STATUS/status.json.pending" "$STATUS/status.json"
     cat "$STATUS/status.json"
-    if [ -n "$free" ] && [ "$free" -lt "$reserve" ]; then
+    if [ -n "$low" ]; then
         # The disk guard: keep the last free space for the database. The
         # collectors stay stopped until the operator adds disk and starts them.
         echo "disk below the reserve: stopping the blocks and reports collectors" >&2
