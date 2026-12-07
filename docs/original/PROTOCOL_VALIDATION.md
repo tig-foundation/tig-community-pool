@@ -44,7 +44,7 @@ Source data is never filled with zeros or copied forward from an older block.
 
 ## Recorded fixtures
 
-[`tests/fixtures`](../tests/fixtures) holds two consecutive mainnet
+[`tests/fixtures`](../../tests/fixtures) holds two consecutive mainnet
 blocks captured this way, with their response provenance, and the public
 report and arbitration responses for two rounds. `test_protocol.py` replays
 them: the validator reconstructs exact fractional bundle credit using the
@@ -73,7 +73,7 @@ The captured TIG block advertises chain ID `0x14a33` (84531), RPC URL
 
 A separate read-only RPC check returned chain ID `0x2105` (8453), and the
 token's `decimals()` returned 18. Its requests and responses are preserved in
-[`token-network.json`](../tests/fixtures/token-network.json). Base's
+[`token-network.json`](../../tests/fixtures/token-network.json). Base's
 [official chain ID documentation](https://docs.base.org/base-chain/api-reference/ethereum-json-rpc-api/eth_chainId)
 also identifies 8453 as Base Mainnet.
 

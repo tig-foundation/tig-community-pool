@@ -9,7 +9,7 @@
 > all-powerful login, on the same server as the pool, has none of that. It
 > is only for practising with test money. See
 > [Step 5 of the guide](DEPLOYMENT_GUIDE.md#step-5-the-database) and the
-> [deployment notes](MAINNET_DEPLOYMENT.md).
+> [deployment notes](original/MAINNET_DEPLOYMENT.md).
 
 This page belongs to
 [Step 5 of the deployment guide](DEPLOYMENT_GUIDE.md#step-5-the-database).

@@ -36,7 +36,7 @@ a product name.
 The mark is a ring holding three dots: members pooled around one benchmark.
 It is drawn inline in the page shell (`openpool/web/index.html`)
 so the website needs no extra asset, and the favicon is the same mark on an
-accent tile as a data URI. Standalone copies are in `docs/brand/`:
+accent tile as a data URI. Standalone copies are in `docs/original/brand/`:
 
 - `mark.svg`: the mark alone, in the accent colour, for avatars and icons.
 - `logo.svg`: the mark with the wordmark, for documents and announcements.
@@ -83,7 +83,7 @@ individual rules.
 | Colours, type and layout | `openpool/web/style.css` |
 | Wallet sign-in and withdrawal-wallet messages | `openpool/auth.py` |
 | API title in the OpenAPI document | `openpool/api.py` |
-| Repository and guide titles | `README.md`, `docs/OWNER_GUIDE.md`, `docs/MEMBER_SETUP.md` |
+| Repository and guide titles | `README.md`, `docs/original/OWNER_GUIDE.md`, `docs/original/MEMBER_SETUP.md` |
 
 `tests/test_api_origins.py` checks that the served shell and API carry the
 name that `POOL_NAME` sets.

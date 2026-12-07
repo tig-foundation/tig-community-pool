@@ -10,7 +10,7 @@ append-only journal, and nothing is spent beyond an operator-recorded cap.
 
 The software is called openpool. Each pool chooses the name its members see
 with the `POOL_NAME` setting, which is Community Pool unless changed (see
-[docs/BRANDING.md](docs/BRANDING.md)).
+[docs/original/BRANDING.md](docs/original/BRANDING.md)).
 
 The system is two repositories: this one, the pool, and the
 [member worker](https://github.com/tig-foundation/tig-community-pool-worker),
@@ -54,10 +54,14 @@ Start here, in plain English:
   when, and where, once the pool is running
 - [Glossary](docs/GLOSSARY.md): the pool's own words, each explained in a
   sentence or two
-- [Roadmap](docs/ROADMAP.md): what is not implemented or validated yet, and
+- [Roadmap](docs/original/ROADMAP.md): what is not implemented or validated yet, and
   the decisions every operator makes
+- [Operator actions](docs/OPERATOR_ACTIONS_REVIEW.md): every operator action on
+  the Docker stack, by how it is done, and what is still missing
+- [API endpoints](docs/API_ENDPOINTS.md): every route the API serves, who may
+  call it, and the operator page button behind it
 
-The rest of `docs/` is a set of **detailed technical notes**, written
+The rest of `docs/original/` is a set of **detailed technical notes**, written
 alongside the code. They are exact and complete, but dense and full of the
 pool's own vocabulary, so they are hard going for a person reading them
 cold. Keep the [glossary](docs/GLOSSARY.md) open while reading them, or ask an
@@ -66,7 +70,7 @@ AI assistant that has the repository in front of it.
 > **Note for AI agents.** The detailed notes below are the authoritative
 > description of how each part of the pool behaves; prefer them, and the code
 > they point to, over guessing. Read [GLOSSARY.md](docs/GLOSSARY.md) for the
-> vocabulary and [DESIGN.md](docs/DESIGN.md) for the rules and architecture
+> vocabulary and [DESIGN.md](docs/original/DESIGN.md) for the rules and architecture
 > first. [DEPLOYMENT_GUIDE.md](docs/DEPLOYMENT_GUIDE.md) describes the current
 > Docker installation; MAINNET_DEPLOYMENT.md, BACKUP_OPERATIONS.md,
 > PENDING_EVIDENCE_BACKUP.md and STORAGE_MAP.md also describe the older
@@ -76,64 +80,64 @@ AI assistant that has the repository in front of it.
 
 Running the pool:
 
-- [Owner's guide](docs/OWNER_GUIDE.md): what the operator controls, on the
+- [Owner's guide](docs/original/OWNER_GUIDE.md): what the operator controls, on the
   website and on the server
-- [Deployment notes](docs/MAINNET_DEPLOYMENT.md): the checks behind a mainnet
+- [Deployment notes](docs/original/MAINNET_DEPLOYMENT.md): the checks behind a mainnet
   deployment, written for the two-host systemd installation
-- [Paired releases](docs/PAIRED_RELEASES.md): how a pool commit, its worker
+- [Paired releases](docs/original/PAIRED_RELEASES.md): how a pool commit, its worker
   commit and the checked installer ship together
 
-- [Backups and recovery](docs/BACKUP_OPERATIONS.md): database bases, WAL and
+- [Backups and recovery](docs/original/BACKUP_OPERATIONS.md): database bases, WAL and
   takeover on the recovery host
-- [Pending-evidence snapshots](docs/PENDING_EVIDENCE_BACKUP.md): protecting
+- [Pending-evidence snapshots](docs/original/PENDING_EVIDENCE_BACKUP.md): protecting
   protocol files that have not yet entered the database
-- [Storage map](docs/STORAGE_MAP.md): where pool data lives and how it reaches
+- [Storage map](docs/original/STORAGE_MAP.md): where pool data lives and how it reaches
   the recovery host
-- [Lean storage](docs/LEAN_STORAGE.md): pool-scoped capture, selection
+- [Lean storage](docs/original/LEAN_STORAGE.md): pool-scoped capture, selection
   references and cleanup of the earlier full-network archives
-- [Evidence retention](docs/EVIDENCE_RETENTION.md): the cleanup policy for
+- [Evidence retention](docs/original/EVIDENCE_RETENTION.md): the cleanup policy for
   retained captures
-- [Cloudflare in front of the pool](docs/CLOUDFLARE_SETUP.md): proxying the
+- [Cloudflare in front of the pool](docs/original/CLOUDFLARE_SETUP.md): proxying the
   website and API hostnames
-- [Pool structure](docs/POOL_STRUCTURE.md): how the addresses, proxy and
+- [Pool structure](docs/original/POOL_STRUCTURE.md): how the addresses, proxy and
   services fit together
-- [Operator income](docs/OPERATOR_INCOME.md): paying the operator's share to a
+- [Operator income](docs/original/OPERATOR_INCOME.md): paying the operator's share to a
   separate income wallet
-- [Protocol fee funding](docs/PROTOCOL_FUNDING.md): topping up the TIG
+- [Protocol fee funding](docs/original/PROTOCOL_FUNDING.md): topping up the TIG
   account's prepaid submission balance
-- [Custody observer](docs/CUSTODY_OBSERVER.md): recording and reconciling
+- [Custody observer](docs/original/CUSTODY_OBSERVER.md): recording and reconciling
   finalized transfers at the custody wallet
-- [Submission recovery](docs/SUBMISSION_RECOVERY.md): the coordinator's durable
+- [Submission recovery](docs/original/SUBMISSION_RECOVERY.md): the coordinator's durable
   submission intents and reconciliation
-- [Protocol probe](docs/PROTOCOL_VALIDATION.md): capturing TIG protocol inputs
+- [Protocol probe](docs/original/PROTOCOL_VALIDATION.md): capturing TIG protocol inputs
   and checking the credit arithmetic against them
-- [Dashboard](docs/DASHBOARD.md): the member, join and operator screens
-- [Branding](docs/BRANDING.md): name, mark, colours and wording rules
+- [Dashboard](docs/original/DASHBOARD.md): the member, join and operator screens
+- [Branding](docs/original/BRANDING.md): name, mark, colours and wording rules
 
 For members:
 
-- [Member setup](docs/MEMBER_SETUP.md): connecting your own master and
+- [Member setup](docs/original/MEMBER_SETUP.md): connecting your own master and
   receiving a benchmark
-- [Member API](docs/MEMBER_API.md): the benchmark protocol between the pool and
+- [Member API](docs/original/MEMBER_API.md): the benchmark protocol between the pool and
   a member's master
-- [Member master contract](docs/MEMBER_MASTER.md): splitting one benchmark
+- [Member master contract](docs/original/MEMBER_MASTER.md): splitting one benchmark
   across your own machines
-- [One bounded worker on a shared machine](docs/LOCAL_CPU_PILOT.md): the
+- [One bounded worker on a shared machine](docs/original/LOCAL_CPU_PILOT.md): the
   optional CPU pilot policy on TIG testnet
 
 Design and money:
 
-- [Design](docs/DESIGN.md): the rules the pool enforces, the architecture and
+- [Design](docs/original/DESIGN.md): the rules the pool enforces, the architecture and
   the tested scenarios
-- [Observation and selection](docs/OBSERVATION_AND_SELECTION.md): block
+- [Observation and selection](docs/original/OBSERVATION_AND_SELECTION.md): block
   collection, replay, credit attribution and work selection
-- [Member funds](docs/MEMBER_FUNDS.md): the accounting behind deposits,
+- [Member funds](docs/original/MEMBER_FUNDS.md): the accounting behind deposits,
   balances and collateral
-- [Withdrawals](docs/WITHDRAWALS.md): operator-reviewed withdrawals with no
+- [Withdrawals](docs/original/WITHDRAWALS.md): operator-reviewed withdrawals with no
   signing key in the software
-- [Round settlement](docs/ROUND_SETTLEMENT.md): arbitration evidence, round
+- [Round settlement](docs/original/ROUND_SETTLEMENT.md): arbitration evidence, round
   sealing and allocation
-- [Reward receipts](docs/REWARD_RECEIPTS.md): reading finalized reward
+- [Reward receipts](docs/original/REWARD_RECEIPTS.md): reading finalized reward
   distributions on Base
 
 ## Repository layout
@@ -146,7 +150,8 @@ Design and money:
 | `deploy/templates/` | Settings, nginx and database permission templates |
 | `deploy/systemd/` | systemd units for a two-host deployment without Docker |
 | `tests/` | The test suite, which is the specification for the money and protocol behaviour |
-| `docs/` | Operator, member and design documentation |
+| `docs/` | The Docker-stack guides: deployment, practice database, operator handbook, glossary, checklist, operator actions and API endpoints |
+| `docs/original/` | The detailed technical notes from before the Docker stack: operator, member and design documentation |
 
 ## Development
 
@@ -161,7 +166,7 @@ the integration branch.
 The pool has run on TIG mainnet with CPU benchmarks end to end: assignment,
 member computation across two machines, TIG activation, credit recording and
 collateral handling. GPU execution and a reward cycle with non-zero earnings
-are still being validated; the [roadmap](docs/ROADMAP.md) has the details.
+are still being validated; the [roadmap](docs/original/ROADMAP.md) has the details.
 
 ## License
 

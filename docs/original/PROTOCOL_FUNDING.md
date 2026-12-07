@@ -132,7 +132,7 @@ disabled. These routes do not accept an arbitrary protocol balance assertion.
 ## Evidence and rollout limits
 
 The archived public fixture
-[`protocol-topup.json.gz`](../tests/fixtures/protocol-topup.json.gz) contains
+[`protocol-topup.json.gz`](../../tests/fixtures/protocol-topup.json.gz) contains
 a real TIG funding snapshot at height **1,351,384** and a verified **30 TIG**
 Base transfer. TIG identifies its event as index **443** of transaction
 `0x59afde3b553e55a3ede3d4a0133fa93c37dea707cd37f2c2cb821a2a65613c2b`.

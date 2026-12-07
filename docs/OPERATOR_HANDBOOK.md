@@ -1,7 +1,7 @@
 # Running the pool: the operator's jobs
 
 This page lists what the operator actually does, when, and where. It is the
-plain-English companion to the [owner's guide](OWNER_GUIDE.md), which has the
+plain-English companion to the [owner's guide](original/OWNER_GUIDE.md), which has the
 exact clicks and fields. Setting the pool up is in the
 [deployment guide](DEPLOYMENT_GUIDE.md); unfamiliar words are in the
 [glossary](GLOSSARY.md).

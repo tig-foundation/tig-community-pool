@@ -149,7 +149,7 @@ do not downgrade or delete its recorded financial history to bypass verification
 
 The recorded Base Sepolia fixture replays a finalized 0.05 TIG test withdrawal
 with its public signature, block, balances and trace; see
-[fixture provenance](../tests/fixtures/README.md). Authorization processing
+[fixture provenance](../../tests/fixtures/README.md). Authorization processing
 follows [EIP-7702](https://eips.ethereum.org/EIPS/eip-7702). The service still holds
 no signing key and has no transaction-sending RPC.
 

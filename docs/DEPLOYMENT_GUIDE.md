@@ -265,7 +265,7 @@ rough figures.
 Some jobs aren't built into the pool yet and are done by hand, on testnet as
 well as on mainnet: claiming TIG rewards and recording them, parts of round
 settlement, ledger corrections, and taking over on the backup server. The
-full list is in [ROADMAP.md](ROADMAP.md).
+full list is in [ROADMAP.md](original/ROADMAP.md).
 
 ## Stage 1: prepare
 
@@ -628,7 +628,7 @@ everything, and writes `database-dsn` for it. It takes a few minutes.
 > machine in another place are not optional: the pool's nightly copy, sent
 > to that machine every night, and a rehearsed way to restore it there and
 > carry on. [Backups and clean-up](#backups-and-clean-up) covers both. The
-> [deployment notes](MAINNET_DEPLOYMENT.md) describe what else the pool
+> [deployment notes](original/MAINNET_DEPLOYMENT.md) describe what else the pool
 > expects.
 
 Put the everyday programs' login line in `/etc/openpool/database-dsn`, and
@@ -1712,7 +1712,7 @@ page):
 **Check.** On the operator page, **Submission fee funding** turns ready, and
 shows the same balance for TIG and for the pool's ledger. If something
 doesn't match, don't try to fix it by hand; ask before going further. The
-[fee funding notes](PROTOCOL_FUNDING.md) explain each state.
+[fee funding notes](original/PROTOCOL_FUNDING.md) explain each state.
 
 ## Step 17: switch on submissions and new work
 
@@ -1794,7 +1794,7 @@ without undoing any of this.
 and watch one complete cycle of real money before inviting more: a deposit,
 benchmarks submitted and rewarded, the round settled, and a withdrawal paid
 out. Some of these steps are still done by hand, for example claiming TIG's
-rewards and recording them; the [roadmap](ROADMAP.md) lists them.
+rewards and recording them; the [roadmap](original/ROADMAP.md) lists them.
 
 ## Looking after the stack
 

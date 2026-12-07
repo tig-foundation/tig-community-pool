@@ -2,7 +2,7 @@
 
 The pool has a vocabulary of its own. This page explains each word in a
 sentence or two: what the thing is **for**, not how it is built. The detailed
-notes in `docs/` say exactly how each part behaves; this page is for getting
+notes in `docs/original/` say exactly how each part behaves; this page is for getting
 the idea.
 
 Words are grouped by theme. Within a theme, related words sit together.

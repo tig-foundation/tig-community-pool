@@ -2,7 +2,7 @@
 
 A running list of what is left before the Docker deployment and its docs are
 finished. Tick items off as they are done, and add new ones as they come up.
-The [roadmap](ROADMAP.md) covers what the pool itself still lacks; this list is
+The [roadmap](original/ROADMAP.md) covers what the pool itself still lacks; this list is
 about the deployment and the documentation.
 
 ## Documentation
@@ -13,7 +13,7 @@ about the deployment and the documentation.
 - [x] A note in the README for AI agents, and a "start here" path for people
 - [x] An operator handbook: the operator's jobs, when and where
       ([OPERATOR_HANDBOOK.md](OPERATOR_HANDBOOK.md))
-- [ ] Bring the deployment notes ([MAINNET_DEPLOYMENT.md](MAINNET_DEPLOYMENT.md))
+- [ ] Bring the deployment notes ([MAINNET_DEPLOYMENT.md](original/MAINNET_DEPLOYMENT.md))
       into the guide wherever the guide doesn't cover them yet, in plain
       English. Done so far: disk sizing on mainnet, a fresh wallet per pool,
       keeping secrets secret, when to start on mainnet, a restart rehearsal,

@@ -131,16 +131,16 @@ systemctl start --no-block openpool-basebackup.service
 
 Successful completion requires a new `latest.json` **and** a successful service
 result. A directory under `.preparing-*` is not a completed backup. The exact
-scripts are [database backup](../tools/backup.py),
-[configuration export](../tools/config_backup.py),
-[pending evidence snapshot](../tools/pending_evidence.py),
-[evidence verification](../tools/verify_evidence.py) for the
-optional raw copy, and [backup health](../tools/backup_health.py).
+scripts are [database backup](../../tools/backup.py),
+[configuration export](../../tools/config_backup.py),
+[pending evidence snapshot](../../tools/pending_evidence.py),
+[evidence verification](../../tools/verify_evidence.py) for the
+optional raw copy, and [backup health](../../tools/backup_health.py).
 
 ## Bounded reporting replay
 
 If reports are safely archived but await database replay, the operator can run
-[the bounded replay tool](../tools/replay_reports.py) with the observer DSN
+[the bounded replay tool](../../tools/replay_reports.py) with the observer DSN
 in `OPENPOOL_DATABASE_DSN`, an explicit spool path and its default one-hour/
 10,000-record bounds. It refuses to run unless work is paused. The regular
 drainer can remain active: duplicate recording is idempotent. Missing chunks
@@ -164,7 +164,7 @@ incomplete; missing/conflicting anchors remain failures.
    contain the selected snapshot name, restore point, probe payload, financial
    comparison query/result, database size and final WAL segment. This is a
    protected operator-generated file, not an API input.
-3. Run [the rehearsal helper](../tools/restore_backup.py) on the
+3. Run [the rehearsal helper](../../tools/restore_backup.py) on the
    recovery server. It verifies archive checksums, extracts to a new disposable
    directory, uses PostgreSQL 18 to validate data/WAL and starts a container
    with **no network and no published port**. It replays to the named point,

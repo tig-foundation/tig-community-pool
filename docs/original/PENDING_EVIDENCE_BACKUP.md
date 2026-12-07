@@ -64,8 +64,8 @@ copied. Database financial commits retain the existing synchronous WAL policy.
    permits neither arbitrary commands nor forwarding. Use existing verified
    known hosts, never automatic host-key acceptance. Keep private keys local.
 4. Install root-owned 0600 copies of
-   [`pending-evidence.json.example`](../deploy/templates/pending-evidence.json.example)
-   and [`recovery-protection.json.example`](../deploy/templates/recovery-protection.json.example).
+   [`pending-evidence.json.example`](../../deploy/templates/pending-evidence.json.example)
+   and [`recovery-protection.json.example`](../../deploy/templates/recovery-protection.json.example).
    The receiver checks the configured `source_host` against the
    `hosts.primary` value of `/etc/openpool/deployment.json` and
    refuses any other source; `deployment.json` carries a `hosts` object with

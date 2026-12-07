@@ -100,7 +100,7 @@ chunks expire only once every block up to it has.
    command on that host is printing the file.
 
 In the Docker installation, the nightly job (`pool-compose nightly`, see the
-[deployment guide](DEPLOYMENT_GUIDE.md#backups-and-clean-up)) runs the
+[deployment guide](../DEPLOYMENT_GUIDE.md#backups-and-clean-up)) runs the
 `backup` job and then the `retention` job. The backup job writes its proof,
 `latest.json`, with `"kind": "logical-dump"`: a `pg_dump` copy that was read
 back in full, its start time as the snapshot, and the database's

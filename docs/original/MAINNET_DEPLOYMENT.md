@@ -1,6 +1,6 @@
 # Preparing an isolated mainnet deployment
 
-The templates in [deploy/templates](../deploy/templates) are a staging bundle,
+The templates in [deploy/templates](../../deploy/templates) are a staging bundle,
 not an enabled installation. They contain placeholders, no credentials, and
 default to funds, work, settlement and TIG submissions being disabled. The
 coordinator receives no TIG API key in this configuration.
@@ -127,7 +127,7 @@ final test.
    Give the runtime SELECT on migration history and pilot policy/phase tables,
    not policy mutation rights. Public fee collection also needs INSERT on the
    immutable `protocol_identity` row; apply
-   [the observer grant](../deploy/templates/grant-runtime-observer-privileges.sql).
+   [the observer grant](../../deploy/templates/grant-runtime-observer-privileges.sql).
    Migration 029 grants its own `runtime_images` table to these roles when they
    exist, so that grant file is unchanged by it. Verify privileges before
    enabling any API action.

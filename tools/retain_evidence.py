@@ -5,7 +5,7 @@ Reads the admin DSN from OPENPOOL_DATABASE_DSN. Requires a verified backup
 record unless --dry-run: the nightly database copy's latest.json (which must
 belong to this database), or the two-host recovery host's latest.json;
 nothing captured after that backup started is expired. See
-docs/EVIDENCE_RETENTION.md.
+docs/original/EVIDENCE_RETENTION.md.
 """
 
 import argparse

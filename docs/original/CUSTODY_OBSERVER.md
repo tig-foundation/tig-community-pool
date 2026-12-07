@@ -152,7 +152,7 @@ transfer evidence. Automatic native-transfer discovery remains a separate task.
 
 A read-only public Base capture from block **51,572,936** includes a real TIG
 transfer of **1.151417509939734543 TIG** and 22 RPC responses. It is preserved in
-[`custody-block-51572936.json.gz`](../tests/fixtures/custody-block-51572936.json.gz).
+[`custody-block-51572936.json.gz`](../../tests/fixtures/custody-block-51572936.json.gz).
 Offline verification reproduces the receipt and token-balance change; altering
 the closing balance is rejected. This sample was not imported into any member
 ledger. No live payment or benchmark was made.
