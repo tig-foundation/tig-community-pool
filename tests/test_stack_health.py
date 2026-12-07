@@ -97,7 +97,9 @@ class MainTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             containers = Path(directory) / 'ps.json'
             containers.write_text(json.dumps(rows))
-            argv = ['--free-bytes', str(free), '--reserve-bytes', str(25 * GiB), '--containers', str(containers)]
+            argv = ['--reserve-bytes', str(25 * GiB), '--containers', str(containers)]
+            if free is not None:
+                argv += ['--free-bytes', str(free)]
             if certificate:
                 argv += ['--certificate-enddate', enddate(certificate)]
             with mock.patch.object(stack_health, 'database_record', return_value=database), \
@@ -118,6 +120,13 @@ class MainTests(unittest.TestCase):
         code, record = self.run_main(100 * GiB, database=({}, ['ledger audit requires attention']))
         self.assertEqual(code, 1)
         self.assertEqual(record['issues'], ['ledger audit requires attention'])
+
+    def test_unmeasured_disk_is_an_issue_and_never_trips_the_guard(self):
+        # The host couldn't measure free space (for example Docker didn't answer): say so, stop nothing.
+        code, record = self.run_main(None)
+        self.assertEqual((code, record['issues']), (1, ['free disk space could not be measured']))
+        self.assertIsNone(record['free_disk_bytes'])
+        self.assertIs(record['stop_collectors'], False)
 
     def test_main_reports_a_missing_certificate(self):
         code, record = self.run_main(100 * GiB, certificate=None)

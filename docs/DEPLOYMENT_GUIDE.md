@@ -746,8 +746,8 @@ of them somewhere other than this server (see
 pool-compose setup
 ```
 
-Expected: three lines starting `wrote      /etc/systemd/system/`, for the
-slice and the nightly job's two files, then one line for each settings file,
+Expected: five lines starting `wrote      /etc/systemd/system/`, for the
+slice and the two files each of the nightly job and the health check, then one line for each settings file,
 starting `wrote`, then
 `No certificate yet. Paste this request into Cloudflare to get the origin certificate:` and the
 request itself. You don't need to copy it now; Step 7 shows it again.
@@ -1957,8 +1957,11 @@ pool-compose health
 ```
 
 It prints the record, a line of text in braces. Its `issues` part lists
-anything that needs attention; `[]` means none. On a new testnet pool, expect
-`no spending cap is recorded` until Step 12.
+anything that needs attention; `[]` means none. On a new pool, expect
+`no spending cap is recorded` until Step 12, and
+`protocol observation is more than three minutes behind` until the blocks
+collector has recorded its first new TIG block (TIG makes one about every
+minute; on testnet, when TIG's testnet is paused, none come).
 
 **Check.** The record on disk, and the timer:
 

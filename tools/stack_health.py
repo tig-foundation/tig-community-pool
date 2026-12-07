@@ -37,7 +37,9 @@ def utcnow():
 
 
 def disk_issues(free_bytes, reserve_bytes):
-    """Below the reserve the collectors that fill the disk must stop."""
+    """Below the reserve the collectors that fill the disk must stop. None: not measured."""
+    if free_bytes is None:
+        return ['free disk space could not be measured'], False
     if free_bytes < reserve_bytes:
         return ([f'disk reserve below {reserve_bytes // GiB} GiB; blocks and reports collectors stopped; '
                  'expand storage before resuming'], True)
@@ -106,7 +108,7 @@ def database_record(dsn, now):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument('--free-bytes', type=int, required=True, help="free space on Docker's data filesystem")
+    parser.add_argument('--free-bytes', type=int, help="free space on Docker's data filesystem; leave out when it couldn't be measured")
     parser.add_argument('--reserve-bytes', type=int, required=True)
     parser.add_argument('--certificate-enddate', help="openssl's notAfter value; leave out when there is no certificate")
     parser.add_argument('--containers', required=True, help='docker compose ps -a --format json output: a file, or - for stdin')
