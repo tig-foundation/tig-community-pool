@@ -289,8 +289,9 @@ here.
   the wallet or fee checks aren't up to date. Resuming can't lift this.
 - **Capabilities.** The pool's public summary of how it is set up and whether
   it's taking work. Workers read it first.
-- **Health check.** The pool's regular self-check: freshness, gaps, the
-  ledger, backups, certificates and how much of the spending cap is used.
+- **Health check.** The pool's regular self-check, every five minutes:
+  free disk, the services, freshness, gaps, the ledger, the certificate and
+  how much of the spending cap is used (`pool-compose health`).
 - **Pilot.** An optional, locked-down testnet trial with two members on one
   machine and a fixed total budget.
 - **Slice** (`openpool.slice`). The shared budget of processor and memory

@@ -119,7 +119,9 @@ Settings only changed by editing files on the server and restarting:
 ## The Docker stack
 
 - [x] Evidence retention as part of the stack (nightly, with no backup of its own)
-- [ ] The health check as part of the stack (it still assumes systemd units)
+- [x] The health check as part of the stack (`pool-compose health`, every
+      five minutes from `openpool-health.timer`, with the disk guard)
+- [ ] Alerts: sending the health record's issues somewhere (email, chat)
 - [ ] Decide whether each container also gets its own memory limit: today one
       runaway program slows the whole pool instead of being stopped
 - [ ] Published images for each release, on GitHub's container registry

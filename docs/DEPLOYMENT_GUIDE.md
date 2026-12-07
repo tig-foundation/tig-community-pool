@@ -64,6 +64,7 @@ The guide has two stages:
 | [Step 17](#step-17-switch-on-submissions-and-new-work) | Switch on submissions and new work |
 | [Looking after the stack](#looking-after-the-stack) | Everyday commands: status, logs, restarts, settings |
 | [Backups and clean-up](#backups-and-clean-up) | Who backs up the database, old evidence cleared away every night, a lost server |
+| [The health check](#the-health-check) | A check every five minutes: disk, services, blocks, spending, ledger, certificate |
 | [Step 18](#step-18-upgrade-to-a-new-release) | Install a new pool and worker release, with a way back |
 
 **Shaded command blocks.** Command blocks with a light red background and a
@@ -227,10 +228,10 @@ mainnet pool, before the pool switched to its leaner record format, measured
 about 26 GB of database and 21 GB of saved blocks, and its backups on a second
 server took about 88 GB. The leaner format writes much less, but the only
 reliable figure is your own: watch how fast the disk fills in the first weeks
-and size the disks from that. In the Docker setup nothing yet cleans up old
-records or stops the pool before the disk is full, so keeping an eye on the
-free space is the operator's job; the
-[operator handbook](OPERATOR_HANDBOOK.md#every-day-the-daily-check) gives
+and size the disks from that. The nightly clean-up deletes old raw evidence,
+and the [health check](#the-health-check) stops the two block collectors when
+free space drops below 25 GB, but adding disk in time is the operator's job;
+the [operator handbook](OPERATOR_HANDBOOK.md#every-day-the-daily-check) gives
 rough figures.
 
 ## What a production pool needs beyond this guide
@@ -257,7 +258,7 @@ rough figures.
 
 | What | For production |
 |---|---|
-| **Alerts** | Getting the pool's health sent to you by email, chat or a pager is up to you; until then, someone has to check it by hand |
+| **Alerts** | The [health check](#the-health-check) records the pool's health on the server; getting it sent to you by email, chat or a pager is up to you. Until then, someone has to look at it |
 | **How long to keep records, and how much disk** | Measure how fast the pool's records grow, then choose how long to keep them and how big the disks must be |
 | **Extra copies of the evidence** | Whether a second server also keeps a full copy of everything the pool has read from TIG, and whether it reads from TIG by itself too |
 | **Money settings** | The spending limit, the operator's income wallet and reserve, CPU and/or GPU, and the TIG runtime version |
@@ -719,10 +720,12 @@ table above. On the way it:
   prints the request;
 - installs the pool's processor and memory budget, the release's
   `openpool.slice` (see
-  [How the pool runs in Docker](#how-the-pool-runs-in-docker)), and the two
+  [How the pool runs in Docker](#how-the-pool-runs-in-docker)), the two
   files of the nightly clean-up job, `openpool-nightly.service` and
-  `openpool-nightly.timer`, which you switch on later
-  ([Backups and clean-up](#backups-and-clean-up)). These three files go in
+  `openpool-nightly.timer`, and the two of the health check,
+  `openpool-health.service` and `openpool-health.timer`, which you switch on
+  later ([Backups and clean-up](#backups-and-clean-up),
+  [The health check](#the-health-check)). These five files go in
   `/etc/systemd/system/`, outside `/etc/openpool/`, because systemd reads them
   from there.
 
@@ -1614,7 +1617,8 @@ each hash.
 
 Before members' money comes in, make sure the database is backed up (by
 your provider, or by you if you host it), and switch on the nightly
-clean-up ([Backups and clean-up](#backups-and-clean-up)).
+clean-up ([Backups and clean-up](#backups-and-clean-up)) and the health
+check ([The health check](#the-health-check)).
 
 Until now the pool has turned away anything to do with members' TIG. This
 step switches on **member funds** (`funds_enabled` in `service.json`). After
@@ -1917,6 +1921,57 @@ waits (an upgrade) or stops and tries again the next night (the job).
    match.
 6. **Point Cloudflare at the new server** (Step 7) and switch the nightly job
    back on ([Switch the clean-up on](#switch-the-clean-up-on)).
+
+## The health check
+
+Every five minutes the pool checks itself and writes the result to
+`/var/lib/openpool/health/status.json` on the server. It checks:
+
+- **free disk** where Docker keeps the pool's volumes;
+- **the services**: every long-running service is up, and `api` is healthy;
+- **the blocks**: the collector has seen a TIG block in the last three
+  minutes, no round is held back for missing blocks, and no two recordings
+  of a block conflict;
+- **the spending cap**: one is set, and neither window is more than 90% used;
+- **the ledger**: its audit finds nothing;
+- **the certificate**: it is there, and has more than 60 days left.
+
+It also records whether new work is paused (not a problem in itself).
+
+**The disk guard.** If free space drops below the reserve (25 GB unless the
+settings file says otherwise, with a line such as `HEALTH_DISK_RESERVE_GB=40`),
+the check stops the `blocks` and `reports` collectors, so the database keeps
+the last of the space. They stay stopped: add disk, then start them again with
+`pool-compose up -d`.
+
+It sends nothing anywhere: no email, no chat message. Someone has to look.
+
+### Switch it on
+
+Setup has already installed its two files (Step 6). Switch the timer on, and
+run the check once now:
+
+```sh
+systemctl enable --now openpool-health.timer
+pool-compose health
+```
+
+It prints the record, a line of text in braces. Its `issues` part lists
+anything that needs attention; `[]` means none. On a new testnet pool, expect
+`no spending cap is recorded` until Step 12.
+
+**Check.** The record on disk, and the timer:
+
+```sh
+python3 -m json.tool /var/lib/openpool/health/status.json
+systemctl list-timers openpool-health.timer --no-pager
+```
+
+**Reading it later.** `systemctl status openpool-health.service` shows
+whether the last check found issues (it shows as failed when it did), and
+the record says which. If the database didn't answer, it says
+`database health check failed`; if the check couldn't run at all (Docker
+didn't answer), `health check could not run`.
 
 ## Step 18: upgrade to a new release
 

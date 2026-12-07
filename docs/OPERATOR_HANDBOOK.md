@@ -32,7 +32,7 @@ transfer really happened. Until it has checked, the money stays set aside.
 | [Collect a round's rewards](#every-round-rewards-and-collateral) | Every round | Outside the pool (TIG's reward contract) | No: outside the pool by design |
 | [Settle a round, return its collateral](#every-round-rewards-and-collateral) | Every round | Operator page, after earlier steps | **Not yet**: needs a maintainer working in the code |
 | [Take your own income](#your-own-income) | When you choose | Operator page, then MetaMask | Yes |
-| [Check last night's clean-up](#every-day-the-daily-check) | Daily | Server | No: `systemctl status openpool-nightly.service` |
+| [Check the health record and last night's clean-up](#every-day-the-daily-check) | Daily | Server | No: `systemctl status openpool-health.service openpool-nightly.service` |
 | [Switches, settings, releases, a new server](#server-jobs) | Occasionally | Server | No: server only |
 
 ## Before you open the pool
@@ -66,6 +66,14 @@ for:
 The operator page doesn't show the server's health: disk space, the clean-up and
 failed services need the server maintainer (or, later, alerts).
 
+**Check the health record.** On the server,
+`systemctl status openpool-health.service` shows whether the last check,
+every five minutes, found issues, and
+`python3 -m json.tool /var/lib/openpool/health/status.json` lists them under
+`issues` ([deployment guide](DEPLOYMENT_GUIDE.md#the-health-check)). It
+covers free disk, the services, block collection, the spending cap, the
+ledger and the certificate. Nothing is sent to you: someone has to look.
+
 **Check last night's clean-up.** On the server,
 `systemctl status openpool-nightly.service` shows whether the nightly
 clean-up of old evidence worked
@@ -75,9 +83,11 @@ if you host the database yourself.
 
 **Watching the disk is your job.** The pool keeps a copy of every block it
 records. The nightly clean-up clears away old copies under the pool's
-retention rules, but nothing stops the pool before the disk is full: if the disk
+retention rules, and the health check stops the two block collectors when
+less than 25 GB is left, but adding disk is still up to you: if the disk
 fills, the database stops, and the pool with it. Check the free space
-regularly (`df -h /` on the server) and add disk well before it runs low. As a
+regularly (the health record, or `df -h /` on the server) and add disk well
+before it runs low. As a
 rough guide, measured on mainnet in December 2026, without the clean-up: a
 pool with a handful of active benchmarks uses about 8 GiB a month, one with
 about 100 about 12–25 GiB a month, and one the size of a big TIG player (about

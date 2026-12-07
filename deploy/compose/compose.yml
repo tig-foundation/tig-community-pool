@@ -246,6 +246,17 @@ services:
               --capture-spool, chain_captures=/var/lib/openpool/spool/custody]
     restart: "no"
 
+  # The health check's database part (tools/stack_health.py), with the
+  # programs' login. `pool-compose health` runs it every five minutes
+  # (openpool-health.timer) and passes in what only the host can see: free
+  # disk, the containers' states and the certificate's end date.
+  health:
+    <<: *pool
+    profiles: [maintenance]
+    env_file: ${POOL_CONFIG_DIR}/collector.env
+    command: [python, tools/stack_health.py]
+    restart: "no"
+
 networks:
   # The stack's main network, for the pool's programs. Like the volumes, it is
   # created once by the operator (docker network create openpool) and compose

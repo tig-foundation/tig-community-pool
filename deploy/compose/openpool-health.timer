@@ -1,0 +1,11 @@
+# Runs openpool-health.service every five minutes. Switch it on once with
+# `systemctl enable --now openpool-health.timer`.
+[Unit]
+Description=Run the openpool health check every five minutes
+
+[Timer]
+OnBootSec=5min
+OnUnitActiveSec=5min
+
+[Install]
+WantedBy=timers.target

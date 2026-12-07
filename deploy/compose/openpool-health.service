@@ -1,0 +1,14 @@
+# The pool's health check (pool-compose health): disk, containers, block
+# observation, spending cap, ledger and certificate. It writes
+# /var/lib/openpool/health/status.json and fails when there are issues.
+# pool-compose setup installs this file; the timer beside it runs it every
+# five minutes.
+[Unit]
+Description=openpool health check
+Wants=network-online.target
+After=network-online.target docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/pool-compose health
+TimeoutStartSec=5min

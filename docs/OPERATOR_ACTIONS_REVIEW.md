@@ -49,7 +49,7 @@ What follows from gaps 1–5:
 | 8 | **Database permissions for separate logins are incomplete.** `grant-runtime-observer-privileges.sql` only grants the tables from migrations 018 onwards. | With a separate `owner-dsn`, the programs can't read the core tables after setup or after a restore. A single shared login avoids this |
 | 9 | **The pool takes no backups of its own** (owner's decision). The database provider backs up the database, or you do if you host it. The spool volumes (evidence not yet in the database) and `/etc/openpool` (operator token, TLS key, DSNs, TIG key) are never backed up | A self-hosted database without your own backups is lost with the server. Keep your own encrypted copy of `/etc/openpool` and `/root/openpool-deploy.env` |
 | 10 | **Retention relies on no backup** (by design, since the pool takes none) | Raw evidence older than the policy is deleted whether or not the database provider's backups still hold it; check the provider keeps backups long enough if you may need old raw evidence |
-| 11 | **No monitoring.** `health_check.py`, `backup_health.py` and `recovery_health.py` call `systemctl` on the old unit names and use host paths, so they don't work on Docker. There's no alert for disk space, a lagging collector or certificate expiry | You must watch these by hand (see the daily check below) |
+| 11 | **No alerts.** `pool-compose health` (every 5 minutes, `openpool-health.timer`) records disk, services, blocks, spending, ledger and certificate issues in `/var/lib/openpool/health/status.json` and stops the block collectors below the disk reserve, but sends nothing anywhere. The old `health_check.py`, `backup_health.py` and `recovery_health.py` are for the two-host install only | You must read the record yourself (see the daily check below) |
 | 12 | **Old-host tools don't work on Docker:** `backup.py`, `pending_evidence.py`, `config_backup.py`, `restore_backup.py`, `verify_evidence.py`. `route_custody_rpc.py` can't be deployed | Each needs a Docker version or removing |
 | 13 | **`pool-compose setup` overwrites some of your edits.** It rewrites the RPC URLs and `binary_hosts`, and drops any extra lines you added to the `.env` files it writes | Hand edits to those don't survive the next setup |
 | 14 | **`docs/original/OWNER_GUIDE.md` still describes the old systemd setup:** WAL, a recovery host, a health check, a config export, `/opt/openpool/releases`, "reload the API" | Treat this document as the Docker version |
@@ -129,11 +129,12 @@ Header: `Authorization: Bearer <token>`.
 | Status and logs | `pool-compose ps -a` · `pool-compose logs --tail 50 <service>` · `logs -f` |
 | Start, stop, restart | `pool-compose up -d` · `stop` · `down` · `restart <service>` |
 | Nightly evidence clean-up (the timer runs it at 03:30) | `pool-compose nightly` (exit code 2 = another job holds the lock) |
+| Health check (the timer runs it every 5 minutes) | `pool-compose health` (exit 1 = issues; stops `blocks` and `reports` below `HEALTH_DISK_RESERVE_GB`, default 25) |
 | Testnet free fee credit | `pool-compose run --rm testnet-credit` |
 | Migrations and web files | Automatic through the `init` and `web-assets` services on `up` (`FIRST_START=yes` exactly once) |
 
 Services: `api`, `blocks`, `reports`, `funding`, `custody`, `coordinator`,
-`nginx`, plus the one-off `init`, `web-assets`, `retention` and
+`nginx`, plus the one-off `init`, `web-assets`, `retention`, `health` and
 `testnet-credit`. **Never `pool-compose run api …` while the
 stack is up**: its fixed IP address makes it fail.
 
@@ -177,7 +178,8 @@ mount. These look correct but weren't run against a live stack.
 | Install the release | `git clone`/`git fetch` · `git archive … \| tar` into `/opt/openpool/releases/<commit>` · `docker build -t openpool:<commit>` · `install … /usr/local/sbin/pool-compose` |
 | One-time network and volumes | `docker network create openpool` · `docker volume create openpool_<name>` (×6) |
 | Switch the nightly job on and check it | `systemctl enable --now openpool-nightly.timer` · each morning `systemctl status openpool-nightly.service` |
-| **Disk space (your job; nothing stops the pool before the disk fills)** | `df -h /` |
+| Switch the health check on and read it | `systemctl enable --now openpool-health.timer` · `systemctl status openpool-health.service` · `python3 -m json.tool /var/lib/openpool/health/status.json` |
+| **Disk space (adding disk is your job; the health check only stops the block collectors)** | the health record, or `df -h /` |
 | First start's heights | The Step 9 block in the deployment guide. **Only on a first start, never on a takeover** (gap 7) |
 | Upgrade and roll back | Deployment guide, Step 18 |
 
@@ -202,7 +204,8 @@ mount. These look correct but weren't run against a live stack.
 3. Look for withdrawals to review, anything marked **uncertain**, and old
    collateral holds.
 4. On the server, check `systemctl status openpool-nightly.service`,
-   `df -h /` and `pool-compose ps -a` (everything up, `api` healthy).
+   `systemctl status openpool-health.service` and the `issues` in
+   `/var/lib/openpool/health/status.json` (empty when all is well).
 
 **When asked:** pay withdrawals (B). Record every ETH receipt the same day (A).
 

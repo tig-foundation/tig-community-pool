@@ -5,6 +5,7 @@
 #   pool-compose setup            write the settings files from the deploy settings
 #   pool-compose setup --check    change nothing; report anything missing or wrong
 #   pool-compose nightly          the nightly job: evidence clean-up (retention)
+#   pool-compose health           the health check; writes /var/lib/openpool/health/status.json
 #   pool-compose <compose command>, for example: up -d, ps -a, logs api
 #
 # It reads the deploy settings file, uses the stack file of the release that
@@ -32,9 +33,9 @@ compose() {
 # at all, so the release's copy is installed before anything starts. That
 # only works when Docker hands its containers to systemd (its "systemd"
 # cgroup driver, the default on Ubuntu); otherwise nothing is started.
-# The nightly job's service and timer are installed the same way; the
-# operator switches the timer on once.
-UNITS="$RELEASE/deploy/systemd/openpool.slice $RELEASE/deploy/compose/openpool-nightly.service $RELEASE/deploy/compose/openpool-nightly.timer"
+# The nightly job's and the health check's services and timers are
+# installed the same way; the operator switches the timers on once.
+UNITS="$RELEASE/deploy/systemd/openpool.slice $RELEASE/deploy/compose/openpool-nightly.service $RELEASE/deploy/compose/openpool-nightly.timer $RELEASE/deploy/compose/openpool-health.service $RELEASE/deploy/compose/openpool-health.timer"
 
 driver_problem() {
     driver=$(docker info --format '{{.CgroupDriver}}')
@@ -106,6 +107,43 @@ if [ "${1:-}" = nightly ]; then
     take_lock now
     echo "== evidence retention"
     compose run --rm retention </dev/null
+    exit 0
+fi
+
+if [ "${1:-}" = health ]; then
+    # What only the host can see is measured here and handed to the check,
+    # which runs in a throwaway pool container and adds the database checks.
+    # It never waits for the nightly job's lock: it must run during it too.
+    umask 077
+    STATUS=/var/lib/openpool/health
+    mkdir -p "$STATUS"
+    chmod 0700 "$STATUS"
+    reserve=$(( ${HEALTH_DISK_RESERVE_GB:-25} * 1024 * 1024 * 1024 ))
+    free=$(df -B1 --output=avail "$(docker info --format '{{.DockerRootDir}}')" | tail -n 1 | tr -d ' ')
+    set -- --free-bytes "$free" --reserve-bytes "$reserve" --containers -
+    certificate=$CONFIG/tls/cloudflare-origin.pem
+    if [ -f "$certificate" ] && enddate=$(openssl x509 -enddate -noout -in "$certificate"); then
+        set -- "$@" --certificate-enddate "${enddate#notAfter=}"
+    fi
+    code=0
+    compose ps -a --format json | compose run --rm -T health python tools/stack_health.py "$@" \
+        > "$STATUS/status.json.pending" || code=$?
+    if [ ! -s "$STATUS/status.json.pending" ]; then
+        # The check itself couldn't run: still leave a record that says so.
+        printf '{"checked_at_utc": "%s", "free_disk_bytes": %s, "disk_reserve_bytes": %s, "issues": ["health check could not run"], "stop_collectors": %s, "external_notifications_configured": false}\n' \
+            "$(date -u +%Y-%m-%dT%H:%M:%S+00:00)" "$free" "$reserve" \
+            "$([ "$free" -lt "$reserve" ] && echo true || echo false)" > "$STATUS/status.json.pending"
+        [ "$code" != 0 ] || code=1
+    fi
+    mv "$STATUS/status.json.pending" "$STATUS/status.json"
+    cat "$STATUS/status.json"
+    if [ "$free" -lt "$reserve" ]; then
+        # The disk guard: keep the last free space for the database. The
+        # collectors stay stopped until the operator adds disk and starts them.
+        echo "disk below the reserve: stopping the blocks and reports collectors" >&2
+        compose stop blocks reports
+    fi
+    [ "$code" = 0 ] || exit 1
     exit 0
 fi
 
