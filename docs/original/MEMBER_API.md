@@ -14,14 +14,14 @@ has validated on this pool (`CPU` alone until GPU execution is validated there);
 work request for a resource that is not offered is refused with 409. It also
 reports `offered_challenges`: the challenge ids this pool can hand out, those for
 which the pool has pinned an official runtime image at its recorded TIG runtime
-version, or `null` while no release is configured. `GET /api/v2/runtime-images`
+version, or `null` while no release is configured. `GET /api/runtime-images`
 lists those pins with each challenge's name and resolution time, and
-`GET /api/v2/release` carries the same map as `runtime_images`. Amounts exposed to clients use decimal strings
+`GET /api/release` carries the same map as `runtime_images`. Amounts exposed to clients use decimal strings
 of token base units, with 18 decimal places per TIG.
 
 ## Work request
 
-`POST /api/v2/work-requests` accepts:
+`POST /api/work-requests` accepts:
 
 ```json
 {
@@ -44,8 +44,8 @@ Persist the key before sending; reuse
 with different inputs returns 409. Repeating the same offer returns its original
 request, even after expiry. The default offer lifetime is 60 seconds.
 
-`GET /api/v2/work-requests/{id}` returns only the authenticated member's
-request. `POST /api/v2/work-requests/{id}/refresh` extends an unexpired queued
+`GET /api/work-requests/{id}` returns only the authenticated member's
+request. `POST /api/work-requests/{id}/refresh` extends an unexpired queued
 offer. Expired offers require a new key. The coordinator atomically links the
 immutable reservation, collateral, shared operator fee commitment, member slot
 and durable precommit intent using one complete current block's selection.
@@ -61,7 +61,7 @@ because a worker lease or HTTP timeout elapsed.
 
 ## Handover
 
-`GET /api/v2/benchmarks/{benchmark_id}` returns:
+`GET /api/benchmarks/{benchmark_id}` returns:
 
 - `state`, `benchmark_id` and `handed_over_at` (null until confirmed).
 - `assignment_payload`: the **exact JSON string**, containing API version,
@@ -78,7 +78,7 @@ parsed/re-serialized JSON object is not equivalent: languages and database JSON
 storage can normalize numbers differently. The pool preserves original bytes
 separately from its queryable JSON representation.
 
-`POST /api/v2/benchmarks/{benchmark_id}/acknowledge` takes
+`POST /api/benchmarks/{benchmark_id}/acknowledge` takes
 `{"assignment_digest":"<64 lowercase hex characters>"}`. The pool verifies
 ownership, commits its first handover timestamp, then responds. Computation
 starts only after confirmation. A lost acknowledgement response can be recovered
@@ -87,7 +87,7 @@ does not transfer responsibility; a changed digest is refused.
 
 ## Whole-benchmark outputs
 
-`POST /api/v2/benchmarks/{benchmark_id}/results` takes `merkle_root` and
+`POST /api/benchmarks/{benchmark_id}/results` takes `merkle_root` and
 `solution_quality`, an int32 array covering every nonce in order starting at
 zero. The root is 64 lowercase hex characters. Results require confirmed
 handover. The pool stores the immutable payload and its TIG submission intent
@@ -138,7 +138,7 @@ proofs and slot release while collateral remains held. Runtime execution and
 TIG responses in that test are simulated. Separate worker tests check durable
 restart recovery and reproduce a recorded public TIG Merkle root.
 
-`GET /api/v2/artifacts/{sha256}` serves the exact saved public algorithm
+`GET /api/artifacts/{sha256}` serves the exact saved public algorithm
 archive for assignments issued before direct downloads. The storage cleanup
 gives new assignments a direct TIG/GitHub URL and saves only checked binary
 metadata. The worker

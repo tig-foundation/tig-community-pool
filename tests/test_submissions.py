@@ -437,13 +437,13 @@ class SubmissionTests(DatabaseCase):
         submissions.record_response(self.db,intent["id"],{"status":200,"body":{"benchmark_id":"b"*32}})
         published=submissions.publish_assignment(self.db,row["id"],self.precommit(row),evidence={"block":9},artifact_origin='https://pool.example')
         assignment=published['assignment'];digest=assignment['binary_sha256']
-        self.assertEqual(assignment['binary_url'],'https://pool.example/api/v2/artifacts/'+digest)
+        self.assertEqual(assignment['binary_url'],'https://pool.example/api/artifacts/'+digest)
         api=TestClient(create_app(Settings(self.db.dsn,'https://pool.example',8453,'a'*64)))
-        reply=api.get('/api/v2/artifacts/'+digest)
+        reply=api.get('/api/artifacts/'+digest)
         self.assertEqual(reply.status_code,200)
         self.assertEqual(reply.content,b'recorded-archive-fixture')
         self.assertEqual(reply.headers['etag'],'"'+digest+'"')
-        self.assertEqual(api.get('/api/v2/artifacts/not-a-checksum').status_code,404)
+        self.assertEqual(api.get('/api/artifacts/not-a-checksum').status_code,404)
 
     def accepted_with_pending_proof(self):
         row,intent=self.queued()

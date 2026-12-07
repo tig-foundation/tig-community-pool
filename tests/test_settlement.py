@@ -158,11 +158,11 @@ class SettlementTests(DatabaseCase):
         client=TestClient(create_app(Settings(self.db.dsn,'https://pool.example',8453,
             hashlib.sha256(operator.encode()).hexdigest(),settlement_enabled=True)))
         headers={'Authorization':'Bearer '+operator}
-        preview=client.get('/api/v2/operator/rounds/3/preview',headers=headers)
+        preview=client.get('/api/operator/rounds/3/preview',headers=headers)
         self.assertEqual(preview.status_code,200,preview.text)
         self.assertEqual(preview.json()['pot'],str(100*TIG+1))
         self.assertEqual(preview.json()['member_wallets'][str(self.member)],WALLET)
-        posted=client.post('/api/v2/operator/rounds/3/settle',headers=headers,
+        posted=client.post('/api/operator/rounds/3/settle',headers=headers,
             json={'input_digest':preview.json()['input_digest']})
         self.assertEqual(posted.status_code,200,posted.text)
         result=settlement.allocate(self.db,3,seal['id'])

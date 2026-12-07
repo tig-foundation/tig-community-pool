@@ -118,11 +118,11 @@ posting waits for additional operator funding. Members are never charged.
 
 | Operator API | Purpose |
 |---|---|
-| `GET /api/v2/operator/funding` | Current fee check, policy and top-up status. |
-| `POST /api/v2/operator/topups` | Reserve a manual send using `request_key`, integer-unit `amount` and `fee_limit`. |
-| `GET /api/v2/operator/topups/{id}` | Recover the frozen manual instructions. |
-| `POST /api/v2/operator/topups/{id}/reconcile` | Verify the chain transaction; optional `tx_hash` and `log_index`. |
-| `POST /api/v2/operator/topups/{id}/confirm` | Match the latest captured positive TIG receipt. |
+| `GET /api/operator/funding` | Current fee check, policy and top-up status. |
+| `POST /api/operator/topups` | Reserve a manual send using `request_key`, integer-unit `amount` and `fee_limit`. |
+| `GET /api/operator/topups/{id}` | Recover the frozen manual instructions. |
+| `POST /api/operator/topups/{id}/reconcile` | Verify the chain transaction; optional `tx_hash` and `log_index`. |
+| `POST /api/operator/topups/{id}/confirm` | Match the latest captured positive TIG receipt. |
 
 All routes require operator authentication. Preparing a new top-up also
 requires enabled funds and matching configured custody/benchmarker addresses.

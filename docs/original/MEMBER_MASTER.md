@@ -119,7 +119,7 @@ authentication, machine discovery and job recovery.
 
 ## Capacity and compatibility
 
-`POST /api/v2/work-requests` retains its existing shape:
+`POST /api/work-requests` retains its existing shape:
 
 ```json
 {

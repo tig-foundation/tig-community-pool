@@ -382,7 +382,7 @@ def publish_assignment(database, reservation_id, precommit, *, evidence, artifac
         assignment = {"api_version": "2.0", "benchmark_id": benchmark_id, "settings": precommit["settings"],
             "algorithm_name": snapshot.algorithms[payload["settings"]["algorithm_id"]]["details"]["name"],
             **{key: details[key] for key in ("rand_hash", "num_nonces", "num_bundles", "fuel_budget", "hyperparameters", "compute_type")},
-            "binary_url": archive["source_url"] if archive["direct"] or not artifact_origin else artifact_origin.rstrip('/')+'/api/v2/artifacts/'+archive["sha256"],
+            "binary_url": archive["source_url"] if archive["direct"] or not artifact_origin else artifact_origin.rstrip('/')+'/api/artifacts/'+archive["sha256"],
             "binary_sha256": archive["sha256"]}
         if image is not None:
             assignment["runtime_image"] = image

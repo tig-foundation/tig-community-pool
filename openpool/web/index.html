@@ -24,15 +24,15 @@
         <li><strong>Create an execution token.</strong> Use the button under <strong>Connect your compute</strong>. Keep this token in your master. Helpers need your master's jobs, not pool credentials. Tokens expire after 30 days; your account lists expiry and lets you replace or revoke them.</li>
         <li><strong>Connect and receive work.</strong> Configure your master with the API settings below. Check pool availability and your account, offer compatible CPU or GPU capacity, then save and acknowledge the assignment before dispatching computation to your machines.</li>
       </ol>
-      <p><strong>API base:</strong> <code class="wrap">__API_ORIGIN__/api/v2</code></p>
+      <p><strong>API base:</strong> <code class="wrap">__API_ORIGIN__/api</code></p>
       <p class="muted">Your custom master chooses its concurrency from its own configuration or connected machines. No website concurrency choice is required. The reference installer below runs on one machine and does not set up a distributed master.</p>
       <details>
         <summary>Pool connection and receiving a benchmark</summary>
         <p>Use these headers for authenticated member requests. Send JSON bodies with <code>Content-Type: application/json</code>. Keep the token private and refuse authenticated redirects.</p>
         <pre class="wrap">Authorization: Bearer &lt;execution-token&gt;
 X-InnoPool-Version: 2.0</pre>
-        <p><code>GET /api/v2/capabilities</code> is public. Confirm <code>api_version: "2.0"</code>, <code>assignment_unit: "whole-benchmark"</code> and <code>work_enabled: true</code>. <code>GET /api/v2/member/balance</code> with your token checks account access and funds/slots. <code>GET /api/v2/release</code> supplies the pinned runtime images.</p>
-        <p>Persist a unique request key and the exact offer, then send <code>POST /api/v2/work-requests</code>:</p>
+        <p><code>GET /api/capabilities</code> is public. Confirm <code>api_version: "2.0"</code>, <code>assignment_unit: "whole-benchmark"</code> and <code>work_enabled: true</code>. <code>GET /api/member/balance</code> with your token checks account access and funds/slots. <code>GET /api/release</code> supplies the pinned runtime images.</p>
+        <p>Persist a unique request key and the exact offer, then send <code>POST /api/work-requests</code>:</p>
         <pre class="wrap">{
   "request_key": "&lt;your-persisted-unique-key&gt;",
   "resource": "CPU",
@@ -42,10 +42,10 @@ X-InnoPool-Version: 2.0</pre>
         <p><code>capacity.workers</code> declares available simultaneous nonce computations, from 1 to 4096, across compatible machines. For example, three machines offering four each declare 12. The pool records it but does not use it to size the benchmark. Divide available capacity between concurrent benchmarks.</p>
         <p>CPU verification types are <code>aws_t3</code>, <code>aws_t3a</code>, <code>aws_t4g</code>, <code>aws_c7i</code>, <code>aws_c7a</code>, <code>aws_c7g</code>, <code>aws_m7i</code>, <code>aws_m7a</code> and <code>aws_m7g</code>. The t4g/c7g/m7g types require ARM64; other CPU types require AMD64. GPU requests use <code>resource: "GPU"</code> and <code>compute_type: "aws_g4dn"</code> on AMD64 with a compatible NVIDIA runtime. Every helper must execute the exact assigned binary/runtime compatibly.</p>
         <ol>
-          <li>Save the returned request <code>id</code>. Poll <code>GET /api/v2/work-requests/{id}</code>. While <code>queued</code>, refresh before <code>expires_at</code> using <code>POST /api/v2/work-requests/{id}/refresh</code> with <code>{}</code>, while your offered capacity remains available. The default offer lifetime is 60 seconds. While <code>reserved</code>, wait for acceptance.</li>
-          <li>When <code>assigned</code>, read <code>benchmark_id</code> and fetch <code>GET /api/v2/benchmarks/{benchmark_id}</code>.</li>
+          <li>Save the returned request <code>id</code>. Poll <code>GET /api/work-requests/{id}</code>. While <code>queued</code>, refresh before <code>expires_at</code> using <code>POST /api/work-requests/{id}/refresh</code> with <code>{}</code>, while your offered capacity remains available. The default offer lifetime is 60 seconds. While <code>reserved</code>, wait for acceptance.</li>
+          <li>When <code>assigned</code>, read <code>benchmark_id</code> and fetch <code>GET /api/benchmarks/{benchmark_id}</code>.</li>
           <li>Save the exact <code>assignment_payload</code> string durably. Verify its UTF-8 SHA-256 equals <code>assignment_digest</code>; parsing and reserializing JSON changes the bytes. Validate the assigned settings, binary SHA-256 and pinned runtime before accepting.</li>
-          <li>Send <code>POST /api/v2/benchmarks/{benchmark_id}/acknowledge</code> with <code>{"assignment_digest":"&lt;returned-digest&gt;"}</code>. Save the confirmed <code>handed_over_at</code>. A GET alone is not confirmed handover.</li>
+          <li>Send <code>POST /api/benchmarks/{benchmark_id}/acknowledge</code> with <code>{"assignment_digest":"&lt;returned-digest&gt;"}</code>. Save the confirmed <code>handed_over_at</code>. A GET alone is not confirmed handover.</li>
         </ol>
         <p><strong>After confirmed handover, your account owns responsibility for the benchmark.</strong> Your master can now distribute its nonce computations using your own scheduler and transport.</p>
         <p>After a lost response, retry the same saved request key/offer or acknowledgement, or GET the benchmark to recover handover confirmation. Changed offers require a new key; expired queued offers also require a new key.</p>
@@ -54,8 +54,8 @@ X-InnoPool-Version: 2.0</pre>
         <summary>Returning work, recovery and troubleshooting</summary>
         <p>Save the complete assignment and every output leaf and verified quality. Cover nonce <code>0</code> through <code>num_nonces - 1</code>.</p>
         <ol>
-          <li>Submit one <code>merkle_root</code> and the complete int32 <code>solution_quality</code> array in nonce order to <code>POST /api/v2/benchmarks/{benchmark_id}/results</code>.</li>
-          <li>Poll the benchmark for authoritative <code>sampled_nonces</code>. Submit exactly those <code>merkle_proofs</code> in TIG's leaf/encoded-branch format to <code>POST /api/v2/benchmarks/{benchmark_id}/proofs</code>.</li>
+          <li>Submit one <code>merkle_root</code> and the complete int32 <code>solution_quality</code> array in nonce order to <code>POST /api/benchmarks/{benchmark_id}/results</code>.</li>
+          <li>Poll the benchmark for authoritative <code>sampled_nonces</code>. Submit exactly those <code>merkle_proofs</code> in TIG's leaf/encoded-branch format to <code>POST /api/benchmarks/{benchmark_id}/proofs</code>.</li>
           <li>Follow the benchmark until <code>active</code>, <code>verification_failed</code>, <code>expired</code>, <code>rejected</code> or <code>cancelled</code>. <code>stored: true</code> confirms pool storage; TIG acceptance is separate. Retain evidence through collateral settlement and pending evidence requests.</li>
         </ol>
         <p>Use one uploader per benchmark. Recover saved assignments and completed outputs after restart, and retry identical uploads after uncertain responses. Complete computation and uploads within TIG's challenge lifetime. Collateral remains held after a slot is freed until normal finalization.</p>

@@ -141,22 +141,22 @@ class SpendingApiTests(DatabaseCase):
                             funds_enabled=True, work_enabled=True, pool_player_id=CUSTODY)
         client = TestClient(create_app(settings))
         headers = {'Authorization': 'Bearer ' + secret}
-        before = client.get('/api/v2/capabilities').json()
+        before = client.get('/api/capabilities').json()
         self.assertEqual((before['work_enabled'], before['work_block_reason']), (False, spending.UNSET))
-        self.assertEqual(client.get('/api/v2/operator/spending').status_code, 401)
+        self.assertEqual(client.get('/api/operator/spending').status_code, 401)
         body = {'event_key': 'cap-api', 'reason': 'launch budget', 'window_seconds': 30*86400,
                 'tig_fee_window_units': str(10*TIG), 'tig_fee_attempt_units': str(TIG//100),
                 'native_fee_window_units': '500000000000000', 'native_fee_attempt_units': '100000000000000'}
-        recorded = client.post('/api/v2/operator/spending-cap', json=body, headers=headers)
+        recorded = client.post('/api/operator/spending-cap', json=body, headers=headers)
         self.assertEqual(recorded.status_code, 200, recorded.text)
-        self.assertEqual(client.post('/api/v2/operator/spending-cap', json=body, headers=headers).json()['id'], recorded.json()['id'])
-        self.assertEqual(client.post('/api/v2/operator/spending-cap', json={**body, 'reason': 'changed'}, headers=headers).status_code, 409)
-        self.assertEqual(client.post('/api/v2/operator/spending-cap', json={**body, 'event_key': 'bad', 'window_seconds': 60}, headers=headers).status_code, 422)
-        status = client.get('/api/v2/operator/spending', headers=headers).json()
+        self.assertEqual(client.post('/api/operator/spending-cap', json=body, headers=headers).json()['id'], recorded.json()['id'])
+        self.assertEqual(client.post('/api/operator/spending-cap', json={**body, 'reason': 'changed'}, headers=headers).status_code, 409)
+        self.assertEqual(client.post('/api/operator/spending-cap', json={**body, 'event_key': 'bad', 'window_seconds': 60}, headers=headers).status_code, 422)
+        status = client.get('/api/operator/spending', headers=headers).json()
         self.assertTrue(status['configured'])
         self.assertEqual(status['window']['remaining']['tig_fee_units'], 10*TIG)
         self.assertTrue(status['cap']['actor'].startswith('operator'))
-        after = client.get('/api/v2/capabilities').json()
+        after = client.get('/api/capabilities').json()
         self.assertEqual((after['work_enabled'], after['work_block_reason']), (True, None))
 
 

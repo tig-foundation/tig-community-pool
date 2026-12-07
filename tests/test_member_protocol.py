@@ -17,6 +17,7 @@ from openpool.block_observer import BlockStore
 from openpool.money import Conflict, TIG
 from funds_helpers import DatabaseCase, WALLET
 from observer_helpers import observation
+from worker_pairing import NOT_PAIRED, speaks_current_api
 
 
 WORKER = os.environ.get("OPENPOOL_WORKER_CHECKOUT")
@@ -72,13 +73,14 @@ class MemberProtocolTests(DatabaseCase):
 
     def test_incompatible_version_and_resource_are_rejected_before_reservation(self):
         headers = {**self.headers, "X-InnoPool-Version": "1.0"}
-        self.assertEqual(self.api.post("/api/v2/work-requests", json=self.offer(), headers=headers).status_code, 426)
+        self.assertEqual(self.api.post("/api/work-requests", json=self.offer(), headers=headers).status_code, 426)
         bad = {**self.offer(), "resource": "GPU"}
-        self.assertEqual(self.api.post("/api/v2/work-requests", json=bad, headers=self.headers).status_code, 400)
+        self.assertEqual(self.api.post("/api/work-requests", json=bad, headers=self.headers).status_code, 400)
         self.assertEqual(self.row("SELECT count(*) AS n FROM work_requests")["n"], 0)
         self.assertEqual(self.balance()["collateral"], 0)
 
     @unittest.skipUnless(WORKER, 'set OPENPOOL_WORKER_CHECKOUT to exercise the member master contract')
+    @unittest.skipUnless(speaks_current_api(WORKER), NOT_PAIRED)
     def test_member_master_combines_helper_outputs_and_recovers_missing_work_after_restart(self):
         import tempfile
         from worker_v2.proofs import BenchmarkTree
@@ -88,11 +90,11 @@ class MemberProtocolTests(DatabaseCase):
             with self.subTest(resource=resource), tempfile.TemporaryDirectory() as directory:
                 offer = self.offer(resource, key='master-' + resource)
                 offer['capacity'] = {'workers': 12}
-                request = self.api.post('/api/v2/work-requests', json=offer, headers=self.headers)
+                request = self.api.post('/api/work-requests', json=offer, headers=self.headers)
                 self.assertEqual(request.status_code, 200, request.text)
                 row = self.coordinate()
                 identity = row['benchmark_id']
-                path = '/api/v2/benchmarks/' + identity
+                path = '/api/benchmarks/' + identity
                 remote = self.api.get(path, headers=self.headers).json()
                 store = Store(directory)
                 try:
@@ -164,8 +166,8 @@ class MemberProtocolTests(DatabaseCase):
                     store.close()
 
     def test_queue_links_slot_money_and_durable_submission_in_one_transaction(self):
-        request = self.api.post("/api/v2/work-requests", json=self.offer(), headers=self.headers).json()
-        same = self.api.post("/api/v2/work-requests", json=self.offer(), headers=self.headers).json()
+        request = self.api.post("/api/work-requests", json=self.offer(), headers=self.headers).json()
+        same = self.api.post("/api/work-requests", json=self.offer(), headers=self.headers).json()
         self.assertEqual(request["id"], same["id"])
         results = self.concurrent([lambda: work_requests.reserve_next(self.db, self.player,
                                    now=self.observation["start"]["block"]["details"]["timestamp"])]*2)
@@ -176,9 +178,9 @@ class MemberProtocolTests(DatabaseCase):
         self.assertIsNotNone(work_requests.get(self.db, request["id"], self.member)["reservation_id"])
 
     def test_unhanded_work_cannot_upload_results_and_other_member_cannot_read_it(self):
-        self.api.post("/api/v2/work-requests", json=self.offer(), headers=self.headers)
+        self.api.post("/api/work-requests", json=self.offer(), headers=self.headers)
         row = self.coordinate()
-        path = "/api/v2/benchmarks/"+row["benchmark_id"]
+        path = "/api/benchmarks/"+row["benchmark_id"]
         result = {"merkle_root": "a"*64, "solution_quality": [1]*self.assignment["num_nonces"]}
         self.assertEqual(self.api.post(path+"/results", json=result, headers=self.headers).status_code, 409)
         self.assertEqual(self.api.get(path, headers={**self.headers,"Authorization":"Bearer "+self.other_token}).status_code, 400)
@@ -209,6 +211,7 @@ class MemberProtocolTests(DatabaseCase):
         self.assertEqual(self.balance()["collateral"],0)
 
     @unittest.skipUnless(WORKER, "set OPENPOOL_WORKER_CHECKOUT to the paired worker commit")
+    @unittest.skipUnless(speaks_current_api(WORKER), NOT_PAIRED)
     def test_actual_worker_and_pool_api_complete_cpu_and_gpu_benchmarks(self):
         import tempfile
         case = self
@@ -218,7 +221,7 @@ class MemberProtocolTests(DatabaseCase):
                 reply=case.api.request(method,path,json=body,headers=case.headers)
                 case.assertEqual(reply.status_code,200,reply.text)
                 result=reply.json()
-                if method=="POST" and path=="/api/v2/work-requests": case.coordinate()
+                if method=="POST" and path=="/api/work-requests": case.coordinate()
                 if path.endswith("/results"):
                     member_protocol.sampled(case.db,case.assignment["benchmark_id"],[0,case.assignment["num_nonces"]-1],evidence={"TIG_fixture":"sampled"})
                 if path.endswith("/proofs"):

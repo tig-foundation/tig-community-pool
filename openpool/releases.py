@@ -49,6 +49,6 @@ def installation(manifest,pool_origin,resource,compute_type,workers,offered=('CP
     if resource not in offered:
         raise FundsError(resource+' work is not offered by this pool yet; it offers '+' and '.join(offered)+' work')
     command='python3 install_worker_v2.py install \\\n  --pool '+shlex.quote(pool_origin)+' \\\n  --directory "$HOME/innopool-v2-member" \\\n  --resource '+resource+' --compute-type '+compute_type+' --workers '+str(workers)
-    return {'installer_url':pool_origin.rstrip('/')+'/api/v2/install-worker','installer_sha256':manifest['worker']['installer_sha256'],
+    return {'installer_url':pool_origin.rstrip('/')+'/api/install-worker','installer_sha256':manifest['worker']['installer_sha256'],
         'worker_commit':manifest['worker']['commit'],'command':command,
         'start_command':'"$HOME/innopool-v2-member/run"'}

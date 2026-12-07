@@ -243,7 +243,7 @@ the deployment inputs. The authorized budgets are enforced in software by the
 operator's recorded spending cap (migration 027): without a cap row the pool
 commits no submission fee and reserves no custody gas, and every committed
 ceiling counts in full inside the rolling window. The operator records the cap
-through `POST /api/v2/operator/spending-cap` or the operator screen; the
+through `POST /api/operator/spending-cap` or the operator screen; the
 health check reports a missing cap or a window more than 90% committed. The
 optional two-member pilot policy only works against TIG testnet and is separate
 from the mainnet cap.

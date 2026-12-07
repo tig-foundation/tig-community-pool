@@ -1,7 +1,7 @@
 # Cloudflare proxy setup
 
 The website is **pool.example**. Both the browser dashboard and CPU/GPU
-workers use **pool-api.example/api/v2** for live requests. These two
+workers use **pool-api.example/api** for live requests. These two
 hostnames are placeholders for the operator's own; substitute them wherever
 they appear in this documentation. Cloudflare proxies both addresses to the
 primary host. [Structure diagram](POOL_STRUCTURE.md).
@@ -65,7 +65,7 @@ instructions:
    Edit expression**, and paste:
 
    ```text
-   (http.host eq "pool-api.example" and starts_with(http.request.uri.path, "/api/v2/"))
+   (http.host eq "pool-api.example" and starts_with(http.request.uri.path, "/api/"))
    ```
 
 3. Add the setting **Browser Integrity Check → Off**. Deploy the rule after
@@ -74,7 +74,7 @@ instructions:
 4. **Verify:** the same worker-client calls now succeed for capabilities, and
    invalid execution tokens are still refused by the pool.
 
-This disables that browser-specific check only for `/api/v2/` on
+This disables that browser-specific check only for `/api/` on
 `pool-api.example`. Pool authentication and other attack protections
 still apply. [Cloudflare's selective BIC setting](https://developers.cloudflare.com/waf/tools/browser-integrity-check/),
 [configuration rule instructions](https://developers.cloudflare.com/rules/configuration-rules/create-dashboard/).

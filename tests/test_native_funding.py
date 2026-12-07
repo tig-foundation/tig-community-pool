@@ -147,7 +147,7 @@ class NativeFundingTests(DatabaseCase):
             custody_network=NETWORK,custody_rpc_url='https://unused.example',withdrawal_fee_model='op-jovian'))
         _,chain,traced,tx_hash=fixture()
         app.state.payment_chain=chain;app.state.custody_trace_rpc=traced
-        client=TestClient(app);route='/api/v2/operator/custody/receive-native'
+        client=TestClient(app);route='/api/operator/custody/receive-native'
         body={'tx_hash':tx_hash,'trace_address':[0,0]};headers={'Authorization':'Bearer '+operator}
         self.assertEqual(client.post(route,json=body).status_code,401)
         self.assertEqual(client.post(route,json=body,headers={'Authorization':'Bearer '+'member-token'}).status_code,403)

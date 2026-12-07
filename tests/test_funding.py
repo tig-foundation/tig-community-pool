@@ -231,13 +231,13 @@ class FundingTests(DatabaseCase):
             def transfer(self,*args,**kwargs):return chain.transfer(*args,**kwargs)
         app.state.payment_chain=SimulatedChain()
         body={'request_key':'api-topup','amount':str(30*TIG),'fee_limit':'100'}
-        self.assertEqual(client.post('/api/v2/operator/topups',json=body).status_code,401)
-        self.assertEqual(client.post('/api/v2/operator/topups',json=body,headers={'Authorization':'Bearer not-operator'}).status_code,403)
-        begun=client.post('/api/v2/operator/topups',json=body,headers=headers)
+        self.assertEqual(client.post('/api/operator/topups',json=body).status_code,401)
+        self.assertEqual(client.post('/api/operator/topups',json=body,headers={'Authorization':'Bearer not-operator'}).status_code,403)
+        begun=client.post('/api/operator/topups',json=body,headers=headers)
         self.assertEqual(begun.status_code,200,begun.text)
-        identity=begun.json()['id'];path='/api/v2/operator/topups/'+identity
+        identity=begun.json()['id'];path='/api/operator/topups/'+identity
         with patch.object(app.state.payment_chain,'preflight',side_effect=ConnectionError):
-            self.assertEqual(client.post('/api/v2/operator/topups',json=body,headers=headers).json()['id'],identity)
+            self.assertEqual(client.post('/api/operator/topups',json=body,headers=headers).json()['id'],identity)
         paid=client.post(path+'/reconcile',json={},headers=headers)
         self.assertEqual(paid.status_code,200,paid.text)
         self.assertEqual(paid.json()['state'],'awaiting_protocol')
@@ -245,7 +245,7 @@ class FundingTests(DatabaseCase):
         funding.record(self.db,funding_capture(30*TIG,protocol_topup(tx_hash)))
         credited=client.post(path+'/confirm',json={},headers=headers)
         self.assertEqual(credited.status_code,200,credited.text)
-        shown=client.get('/api/v2/operator/funding',headers=headers)
+        shown=client.get('/api/operator/funding',headers=headers)
         self.assertTrue(shown.json()['observation']['ready'])
         self.assertEqual(shown.json()['topups'][0]['state'],'credited')
 

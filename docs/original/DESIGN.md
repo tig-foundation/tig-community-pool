@@ -215,14 +215,14 @@ Use the implemented [member API 2.0](MEMBER_API.md):
 
 | Endpoint | Purpose |
 |---|---|
-| `GET /api/v2/capabilities` | Read API version, assignment unit and work availability. |
-| `POST /api/v2/work-requests` | Offer CPU or GPU resources and request a whole benchmark. |
-| `GET /api/v2/work-requests/{id}` | Recover a pending request and its eventual assignment. |
-| `POST /api/v2/work-requests/{id}/refresh` | Refresh an unexpired queued offer while its capacity remains available. |
-| `GET /api/v2/benchmarks/{id}` | Get the exact assignment, digest, state, handover confirmation and later sampled nonces. |
-| `POST /api/v2/benchmarks/{id}/acknowledge` | Confirm receipt of the complete assignment; record handover once and return its durable status. |
-| `POST /api/v2/benchmarks/{id}/results` | Submit the whole benchmark root and required quality data. |
-| `POST /api/v2/benchmarks/{id}/proofs` | Submit proofs for TIG's sampled nonces. |
+| `GET /api/capabilities` | Read API version, assignment unit and work availability. |
+| `POST /api/work-requests` | Offer CPU or GPU resources and request a whole benchmark. |
+| `GET /api/work-requests/{id}` | Recover a pending request and its eventual assignment. |
+| `POST /api/work-requests/{id}/refresh` | Refresh an unexpired queued offer while its capacity remains available. |
+| `GET /api/benchmarks/{id}` | Get the exact assignment, digest, state, handover confirmation and later sampled nonces. |
+| `POST /api/benchmarks/{id}/acknowledge` | Confirm receipt of the complete assignment; record handover once and return its durable status. |
+| `POST /api/benchmarks/{id}/results` | Submit the whole benchmark root and required quality data. |
+| `POST /api/benchmarks/{id}/proofs` | Submit proofs for TIG's sampled nonces. |
 
 Validate ownership for every endpoint. Validate payload size and expected nonce counts against the assigned benchmark. Identical resubmissions are harmless; conflicting submissions after a commitment are rejected. Persist uploads before acknowledging them, and submit to TIG from the durable queue.
 

@@ -20,47 +20,47 @@ The API answers on `https://<API_HOST>`; the website pages are served on
 |---|---|---|
 | GET | `/`, `/operator`, `/join` | Member page, operator page, worker install page |
 | GET | `/assets/{name}`, `/assets/{digest}/{name}` | Website files |
-| GET | `/api/v2/capabilities` | What this pool offers and has enabled (network, switches, challenges) |
-| GET | `/api/v2/release` | The paired pool and worker release |
-| GET | `/api/v2/runtime-images` | Pinned TIG runtime image per challenge |
-| GET | `/api/v2/install-worker` | Download the worker installer |
-| GET | `/api/v2/worker-installation` | Worker installation instructions |
-| GET | `/api/v2/artifacts/{digest}` | Public algorithm archive |
-| POST | `/api/v2/auth/challenges` | Get a message to sign with a wallet |
-| POST | `/api/v2/auth/sessions` | Exchange the signed message for a session token |
+| GET | `/api/capabilities` | What this pool offers and has enabled (network, switches, challenges) |
+| GET | `/api/release` | The paired pool and worker release |
+| GET | `/api/runtime-images` | Pinned TIG runtime image per challenge |
+| GET | `/api/install-worker` | Download the worker installer |
+| GET | `/api/worker-installation` | Worker installation instructions |
+| GET | `/api/artifacts/{digest}` | Public algorithm archive |
+| POST | `/api/auth/challenges` | Get a message to sign with a wallet |
+| POST | `/api/auth/sessions` | Exchange the signed message for a session token |
 
 ## Member: logged in with a wallet or token
 
 | Method | Path | Login | What it does |
 |---|---|---|---|
-| POST | `/api/v2/auth/execution-tokens` | bearer | Create an execution token for a worker |
-| GET | `/api/v2/auth/execution-tokens` | wallet session | List execution tokens |
-| POST | `/api/v2/auth/execution-tokens/{id}/revoke` | wallet session | Revoke an execution token |
-| POST | `/api/v2/auth/revoke` | bearer | Sign out (revoke the token you're using) |
-| POST | `/api/v2/member/withdrawal-wallet/challenges` | wallet session | Message to sign to change the payout wallet |
-| POST | `/api/v2/member/withdrawal-wallet` | wallet session | Change the payout wallet |
-| GET | `/api/v2/member/balance` | member | Balances |
-| GET | `/api/v2/member/dashboard` | member | Everything the member page shows |
-| GET | `/api/v2/member/journal` | member | The member's ledger entries |
-| GET | `/api/v2/member/withdrawals` | member | The member's withdrawals |
-| POST | `/api/v2/withdrawals` | wallet session | Request a withdrawal |
-| POST | `/api/v2/withdrawals/{id}/cancel` | wallet session | Cancel an unsent withdrawal |
+| POST | `/api/auth/execution-tokens` | bearer | Create an execution token for a worker |
+| GET | `/api/auth/execution-tokens` | wallet session | List execution tokens |
+| POST | `/api/auth/execution-tokens/{id}/revoke` | wallet session | Revoke an execution token |
+| POST | `/api/auth/revoke` | bearer | Sign out (revoke the token you're using) |
+| POST | `/api/member/withdrawal-wallet/challenges` | wallet session | Message to sign to change the payout wallet |
+| POST | `/api/member/withdrawal-wallet` | wallet session | Change the payout wallet |
+| GET | `/api/member/balance` | member | Balances |
+| GET | `/api/member/dashboard` | member | Everything the member page shows |
+| GET | `/api/member/journal` | member | The member's ledger entries |
+| GET | `/api/member/withdrawals` | member | The member's withdrawals |
+| POST | `/api/withdrawals` | wallet session | Request a withdrawal |
+| POST | `/api/withdrawals/{id}/cancel` | wallet session | Cancel an unsent withdrawal |
 
 ## Worker: execution token and version header
 
 | Method | Path | What it does |
 |---|---|---|
-| POST | `/api/v2/work-requests` | Offer capacity and ask for a benchmark |
-| GET | `/api/v2/work-requests/{id}` | Status of a work request |
-| POST | `/api/v2/work-requests/{id}/refresh` | Keep a work request alive |
-| GET | `/api/v2/benchmarks/{id}` | Status of an assigned benchmark |
-| POST | `/api/v2/benchmarks/{id}/acknowledge` | Confirm the handover of a benchmark |
-| POST | `/api/v2/benchmarks/{id}/results` | Upload results |
-| POST | `/api/v2/benchmarks/{id}/proofs` | Upload proofs |
+| POST | `/api/work-requests` | Offer capacity and ask for a benchmark |
+| GET | `/api/work-requests/{id}` | Status of a work request |
+| POST | `/api/work-requests/{id}/refresh` | Keep a work request alive |
+| GET | `/api/benchmarks/{id}` | Status of an assigned benchmark |
+| POST | `/api/benchmarks/{id}/acknowledge` | Confirm the handover of a benchmark |
+| POST | `/api/benchmarks/{id}/results` | Upload results |
+| POST | `/api/benchmarks/{id}/proofs` | Upload proofs |
 
 ## Operator: operator token
 
-All operator paths start with `/api/v2/operator/`. "Button" is the control on
+All operator paths start with `/api/operator/`. "Button" is the control on
 the operator page that calls the route; "—" means the route has no button.
 
 | Method | Path | Button | What it does |

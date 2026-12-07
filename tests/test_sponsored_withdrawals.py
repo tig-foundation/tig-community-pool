@@ -206,7 +206,7 @@ class SponsoredLedgerTests(DatabaseCase):
             custody_rpc_url='https://rpc.example', custody_trace_rpc_url='https://trace.example',
             withdrawal_fee_model='op-jovian'))
         client = TestClient(app)
-        endpoint = '/api/v2/operator/withdrawal-attempts/'+str(self.attempt['id'])+'/recover-sponsored'
+        endpoint = '/api/operator/withdrawal-attempts/'+str(self.attempt['id'])+'/recover-sponsored'
         body = {'tx_hash': self.recovery.transaction.tx_hash, 'log_index': self.recovery.transfer.log_index,
                 'reason': 'verified exact receipt, authorization and sponsored gas'}
         self.assertEqual(client.post(endpoint, json=body).status_code, 401)
@@ -235,7 +235,7 @@ class SponsoredLedgerTests(DatabaseCase):
             def find_nonce(self, *args, **kwargs): raise AssertionError('use the saved operator hash')
         app.state.payment_chain = SimulatedChain()
         client = TestClient(app)
-        endpoint = '/api/v2/operator/withdrawal-attempts/'+str(self.attempt['id'])+'/reconcile'
+        endpoint = '/api/operator/withdrawal-attempts/'+str(self.attempt['id'])+'/reconcile'
         headers = {'Authorization': 'Bearer '+secret}
         with patch.object(sponsored, 'verify', return_value=recovery) as verify:
             first = client.post(endpoint, json={'tx_hash': recovery.transaction.tx_hash}, headers=headers)

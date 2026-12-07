@@ -111,7 +111,7 @@ open.
 ### D. API only (curl with the operator token, no button)
 
 Get the token with `grep OPENPOOL_OPERATOR_TOKEN /etc/openpool/runtime.env`.
-Base URL: `https://<API_HOST>/api/v2/operator/`.
+Base URL: `https://<API_HOST>/api/operator/`.
 Header: `Authorization: Bearer <token>`.
 
 | Action | Route | Body |

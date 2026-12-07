@@ -870,7 +870,7 @@ In the Cloudflare dashboard, open your domain, then:
    (with your API address):
 
    ```text
-   (http.host eq "testpool-api.example.org" and starts_with(http.request.uri.path, "/api/v2/"))
+   (http.host eq "testpool-api.example.org" and starts_with(http.request.uri.path, "/api/"))
    ```
 
    Add the setting **Browser Integrity Check → Off**, then **Deploy**.
@@ -1198,7 +1198,7 @@ It answers on the server itself at `127.0.0.1:18080`, with a summary of how
 it is set up (its **capabilities**):
 
 ```sh
-curl -fsS http://127.0.0.1:18080/api/v2/capabilities | python3 -m json.tool
+curl -fsS http://127.0.0.1:18080/api/capabilities | python3 -m json.tool
 ```
 
 Expected: a block of settings. The ones to look at:
@@ -1236,11 +1236,11 @@ would:
 ```sh
 . /root/openpool-deploy.env
 curl -s -o /dev/null -w '%{http_code} website\n' https://$POOL_HOST/
-curl -s https://$API_HOST/api/v2/capabilities; echo
+curl -s https://$API_HOST/api/capabilities; echo
 curl -s -o /dev/null -w '%{http_code} wrong worker token\n' -H 'Authorization: Bearer invalid' -H 'X-InnoPool-Version: 2.0' \
-  https://$API_HOST/api/v2/work-requests/00000000-0000-0000-0000-000000000000
+  https://$API_HOST/api/work-requests/00000000-0000-0000-0000-000000000000
 curl -s -o /dev/null -w '%{http_code} direct, not via Cloudflare\n' --max-time 5 \
-  --resolve $API_HOST:443:127.0.0.1 -k https://$API_HOST/api/v2/capabilities
+  --resolve $API_HOST:443:127.0.0.1 -k https://$API_HOST/api/capabilities
 ```
 
 Expected:
@@ -1305,11 +1305,11 @@ commands. The token only exists in the terminal where it was read.
 OPERATOR_TOKEN=$(grep '^OPENPOOL_OPERATOR_TOKEN=' /etc/openpool/runtime.env | cut -d= -f2)
 echo "${#OPERATOR_TOKEN} characters"     # must say 64; 0 means it wasn't read (not root?)
 
-curl -fsS -X POST http://127.0.0.1:18080/api/v2/operator/controls/new-work \
+curl -fsS -X POST http://127.0.0.1:18080/api/operator/controls/new-work \
   -H "Authorization: Bearer $OPERATOR_TOKEN" -H 'Content-Type: application/json' \
   -d '{"paused": true, "reason": "setup: new work stays paused until launch", "event_key": "setup-pause-1"}'; echo
 
-curl -fsS -X POST http://127.0.0.1:18080/api/v2/operator/spending-cap \
+curl -fsS -X POST http://127.0.0.1:18080/api/operator/spending-cap \
   -H "Authorization: Bearer $OPERATOR_TOKEN" -H 'Content-Type: application/json' \
   -d '{"window_seconds": 86400,
        "tig_fee_window_units": "1000000000000000000", "tig_fee_attempt_units": "10000000000000000",
@@ -1333,7 +1333,7 @@ use a new key, such as `setup-cap-2`.
 **Check.**
 
 ```sh
-curl -fsS http://127.0.0.1:18080/api/v2/capabilities | python3 -m json.tool | grep -E 'new_work_paused|work_block_reason'
+curl -fsS http://127.0.0.1:18080/api/capabilities | python3 -m json.tool | grep -E 'new_work_paused|work_block_reason'
 ```
 
 Expected:
@@ -1646,7 +1646,7 @@ pool-compose restart api
 **Check.** Give it a few seconds to start, then:
 
 ```sh
-curl -fsS http://127.0.0.1:18080/api/v2/capabilities | python3 -c '
+curl -fsS http://127.0.0.1:18080/api/capabilities | python3 -c '
 import json,sys; d=json.load(sys.stdin)
 print("funds_enabled:", d["funds_enabled"]); print("work_block_reason:", d["work_block_reason"])'
 ```
@@ -1767,7 +1767,7 @@ Expected: both `Up`, then lines like
 Now open the operator page and click **Resume new work**. Then:
 
 ```sh
-curl -fsS http://127.0.0.1:18080/api/v2/capabilities | python3 -c '
+curl -fsS http://127.0.0.1:18080/api/capabilities | python3 -c '
 import json,sys; d=json.load(sys.stdin)
 print("work_enabled:", d["work_enabled"]); print("work_block_reason:", d["work_block_reason"])'
 ```
@@ -2152,8 +2152,8 @@ jobs ran for the new release, and members' computers see the new release:
 ```sh
 pool-compose ps -a --format '{{.Service}}: {{.Status}}' | sort -t: -k1,1
 pool-compose logs --no-log-prefix init web-assets
-curl -fsS http://127.0.0.1:18080/api/v2/capabilities | python3 -c 'import json,sys; print("pool_commit:", json.load(sys.stdin)["pool_commit"])'
-curl -fsS http://127.0.0.1:18080/api/v2/release | python3 -c '
+curl -fsS http://127.0.0.1:18080/api/capabilities | python3 -c 'import json,sys; print("pool_commit:", json.load(sys.stdin)["pool_commit"])'
+curl -fsS http://127.0.0.1:18080/api/release | python3 -c '
 import json,sys; d=json.load(sys.stdin)
 print("pool:  ", d["pool"]["repository"], d["pool"]["tag"]); print("worker:", d["worker"]["repository"], d["worker"]["tag"])'
 ```
@@ -2170,7 +2170,7 @@ the downloaded file is the one the manifest names:
 ```sh
 . /root/openpool-deploy.env
 D=$(mktemp -d) && cd $D
-curl -fsS -o install_worker_v2.py https://$API_HOST/api/v2/install-worker
+curl -fsS -o install_worker_v2.py https://$API_HOST/api/install-worker
 python3 -c 'import importlib.util,sys; s=importlib.util.spec_from_file_location("i","install_worker_v2.py"); m=importlib.util.module_from_spec(s); s.loader.exec_module(m); print("installer accepts the pool:", m.release_from_pool(sys.argv[1])["worker"]["tag"])' https://$API_HOST
 cd; rm -rf $D
 ```

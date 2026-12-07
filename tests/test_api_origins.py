@@ -26,7 +26,7 @@ class ApiOriginTests(DatabaseCase):
         self.client = TestClient(create_app(self.settings), base_url=self.api)
 
     def test_website_origin_can_sign_in_and_workers_keep_their_own_permissions(self):
-        preflight = self.client.options('/api/v2/auth/sessions', headers={
+        preflight = self.client.options('/api/auth/sessions', headers={
             'Origin': self.website, 'Access-Control-Request-Method': 'POST',
             'Access-Control-Request-Headers': 'authorization,content-type,x-innopool-version'})
         self.assertEqual(preflight.status_code, 200)
@@ -34,24 +34,24 @@ class ApiOriginTests(DatabaseCase):
         self.assertNotIn('access-control-allow-credentials', preflight.headers)
         self.assertEqual(preflight.headers['cache-control'], 'no-store')
         signer = Account.create()
-        challenge = self.client.post('/api/v2/auth/challenges',
+        challenge = self.client.post('/api/auth/challenges',
             headers={'Origin': self.website}, json={'wallet': signer.address})
         self.assertEqual(challenge.headers['access-control-allow-origin'], self.website)
         message = challenge.json()['message']
         self.assertIn('URI: '+self.website+'\n', message)
         self.assertNotIn(self.api, message)
         signature = Account.sign_message(encode_defunct(text=message), signer.key).signature.hex()
-        login = self.client.post('/api/v2/auth/sessions', headers={'Origin': self.website},
+        login = self.client.post('/api/auth/sessions', headers={'Origin': self.website},
             json={'challenge_id': challenge.json()['id'], 'signature': signature})
         self.assertEqual(login.status_code, 200, login.text)
         headers = {'Origin': self.website, 'Authorization': 'Bearer '+login.json()['token']}
-        token = self.client.post('/api/v2/auth/execution-tokens', headers=headers).json()['token']
+        token = self.client.post('/api/auth/execution-tokens', headers=headers).json()['token']
         worker = {'Authorization': 'Bearer '+token}
-        self.assertEqual(self.client.get('/api/v2/member/balance', headers=worker).status_code, 200)
-        self.assertEqual(self.client.get('/api/v2/operator/dashboard', headers=worker).status_code, 403)
-        self.assertEqual(self.client.post('/api/v2/withdrawals', headers=worker,
+        self.assertEqual(self.client.get('/api/member/balance', headers=worker).status_code, 200)
+        self.assertEqual(self.client.get('/api/operator/dashboard', headers=worker).status_code, 403)
+        self.assertEqual(self.client.post('/api/withdrawals', headers=worker,
             json={'amount': '1', 'request_key': 'worker-cannot-withdraw'}).status_code, 401)
-        capabilities = self.client.get('/api/v2/capabilities').json()
+        capabilities = self.client.get('/api/capabilities').json()
         self.assertEqual((capabilities['origin'], capabilities['api_origin']), (self.website, self.api))
         self.assertFalse(capabilities['funds_enabled'])
         self.assertFalse(capabilities['work_enabled'])
@@ -62,31 +62,31 @@ class ApiOriginTests(DatabaseCase):
                 for method, kwargs in [('OPTIONS', {'headers': {'Origin': origin,
                         'Access-Control-Request-Method': 'POST'}}),
                         ('POST', {'headers': {'Origin': origin}, 'json': {'wallet': '0x'+'9'*40}})]:
-                    result = self.client.request(method, '/api/v2/auth/challenges', **kwargs)
+                    result = self.client.request(method, '/api/auth/challenges', **kwargs)
                     self.assertEqual(result.status_code, 403)
                     self.assertNotIn('access-control-allow-origin', result.headers)
                     self.assertEqual(result.headers['cache-control'], 'no-store')
         for method, header in [('DELETE', 'authorization'), ('POST', 'x-unapproved')]:
-            result = self.client.options('/api/v2/member/balance', headers={
+            result = self.client.options('/api/member/balance', headers={
                 'Origin': self.website, 'Access-Control-Request-Method': method,
                 'Access-Control-Request-Headers': header})
             self.assertEqual(result.status_code, 400)
-        self.assertEqual(self.client.get('/api/v2/member/balance',
+        self.assertEqual(self.client.get('/api/member/balance',
             headers={'Origin': self.website}).status_code, 401)
 
     def test_installer_uses_api_origin_and_api_errors_are_never_cached(self):
-        guide = self.client.get('/api/v2/worker-installation?resource=CPU&compute_type=aws_c7g').json()
-        self.assertEqual(guide['installer_url'], self.api+'/api/v2/install-worker')
+        guide = self.client.get('/api/worker-installation?resource=CPU&compute_type=aws_c7g').json()
+        self.assertEqual(guide['installer_url'], self.api+'/api/install-worker')
         self.assertIn('--pool '+self.api, guide['command'])
         for path, status in [('member/balance', 401), ('missing', 404), ('install-worker', 200)]:
-            result = self.client.get('/api/v2/'+path, headers={'Origin': self.website})
+            result = self.client.get('/api/'+path, headers={'Origin': self.website})
             self.assertEqual(result.status_code, status)
             self.assertEqual(result.headers['cache-control'], 'no-store')
             self.assertEqual(result.headers['access-control-allow-origin'], self.website)
 
     def test_same_origin_configuration_remains_supported(self):
         client = TestClient(create_app(replace(self.settings, api_origin=None)))
-        self.assertEqual(client.get('/api/v2/capabilities').json()['api_origin'], self.website)
+        self.assertEqual(client.get('/api/capabilities').json()['api_origin'], self.website)
         self.assertIn('content="'+self.website+'"', client.get('/').text)
 
 

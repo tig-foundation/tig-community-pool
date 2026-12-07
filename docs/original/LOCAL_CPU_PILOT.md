@@ -83,7 +83,7 @@ Set `require_pilot_limits: true` in both API and coordinator service configs.
 The coordinator also checks its actual transport origin before every dispatch;
 a pilot database cannot submit to mainnet. Fresh reconciled custody and fee
 observers are mandatory for both reservations and first sends. Operators can
-inspect the durable limit and consumed attempts at `GET /api/v2/operator/pilot`.
+inspect the durable limit and consumed attempts at `GET /api/operator/pilot`.
 
 The ASGI factory is `openpool.service:application` with `--factory`.
 It reads the reviewable JSON path from `OPENPOOL_SERVICE_CONFIG`, and database and

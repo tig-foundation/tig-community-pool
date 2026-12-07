@@ -57,17 +57,17 @@ Amounts are integer token-unit strings in requests and monetary API fields.
 
 | Route | Authority and purpose |
 |---|---|
-| `POST /api/v2/withdrawals` | Wallet session; reserve a positive amount with a member request key. |
-| `GET /api/v2/member/withdrawals` | Member; show only that member's requests and outcomes. |
-| `POST /api/v2/withdrawals/{id}/cancel` | Owner's wallet session; reason and event key, before an unresolved send. |
-| `POST /api/v2/member/withdrawal-wallet/challenges` | Existing member wallet session; request a challenge for a new destination. |
-| `POST /api/v2/member/withdrawal-wallet` | Same member session plus the new wallet's challenge signature; changes future requests only. |
-| `GET /api/v2/operator/withdrawals` | Operator; requests and attempt history. |
-| `POST /api/v2/operator/withdrawals/{id}/approve` | Operator; review reason and frozen configured route. |
-| `POST /api/v2/operator/withdrawals/{id}/reject` | Operator; reason and event key, only before an unresolved send. |
-| `POST /api/v2/operator/withdrawals/{id}/begin` | Operator; request key and native `fee_limit`, then durable manual-send instructions. |
-| `POST /api/v2/operator/withdrawal-attempts/{id}/reconcile` | Operator; optional `tx_hash` and exact `log_index`, or recover from the frozen nonce. |
-| `POST /api/v2/operator/withdrawal-attempts/{id}/recover-sponsored` | Operator; exact `tx_hash`, `log_index` and review `reason` for the bounded sponsored recovery below. |
+| `POST /api/withdrawals` | Wallet session; reserve a positive amount with a member request key. |
+| `GET /api/member/withdrawals` | Member; show only that member's requests and outcomes. |
+| `POST /api/withdrawals/{id}/cancel` | Owner's wallet session; reason and event key, before an unresolved send. |
+| `POST /api/member/withdrawal-wallet/challenges` | Existing member wallet session; request a challenge for a new destination. |
+| `POST /api/member/withdrawal-wallet` | Same member session plus the new wallet's challenge signature; changes future requests only. |
+| `GET /api/operator/withdrawals` | Operator; requests and attempt history. |
+| `POST /api/operator/withdrawals/{id}/approve` | Operator; review reason and frozen configured route. |
+| `POST /api/operator/withdrawals/{id}/reject` | Operator; reason and event key, only before an unresolved send. |
+| `POST /api/operator/withdrawals/{id}/begin` | Operator; request key and native `fee_limit`, then durable manual-send instructions. |
+| `POST /api/operator/withdrawal-attempts/{id}/reconcile` | Operator; optional `tx_hash` and exact `log_index`, or recover from the frozen nonce. |
+| `POST /api/operator/withdrawal-attempts/{id}/recover-sponsored` | Operator; exact `tx_hash`, `log_index` and review `reason` for the bounded sponsored recovery below. |
 
 Beginning or approving a new payment requires `funds_enabled`. Reconciliation
 and cancellation remain available for existing liabilities while new monetary

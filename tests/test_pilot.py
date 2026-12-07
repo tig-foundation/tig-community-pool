@@ -234,8 +234,8 @@ class PilotTests(PilotCase):
             with patch.dict(os.environ, {'OPENPOOL_SERVICE_CONFIG': str(path), 'OPENPOOL_DATABASE_DSN': self.db.dsn,
                                          'OPENPOOL_OPERATOR_TOKEN': token}):
                 with TestClient(application()) as client:
-                    self.assertEqual(client.get('/api/v2/operator/pilot').status_code, 401)
-                    result = client.get('/api/v2/operator/pilot', headers={'Authorization': 'Bearer '+token})
+                    self.assertEqual(client.get('/api/operator/pilot').status_code, 401)
+                    result = client.get('/api/operator/pilot', headers={'Authorization': 'Bearer '+token})
                     self.assertEqual(result.status_code, 200)
                     self.assertEqual(result.json()['attempts_used'], 0)
                     self.assertEqual(result.json()['config'], self.config)

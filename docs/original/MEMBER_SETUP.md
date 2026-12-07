@@ -49,24 +49,24 @@ placeholders:
 |---|---|
 | Website | `https://pool.example` |
 | API origin | `https://pool-api.example` |
-| Member API base | `https://pool-api.example/api/v2` |
+| Member API base | `https://pool-api.example/api` |
 | Authorization header | `Authorization: Bearer <execution-token>` |
 | Protocol header | `X-InnoPool-Version: 2.0` |
 | JSON request header | `Content-Type: application/json` |
 
 Use the API origin shown on your own pool's `/join` page. The browser address
 and worker API address can differ. The reference client's `pool_origin` takes
-only the HTTPS origin, without `/api/v2`; your custom client appends the routes.
+only the HTTPS origin, without `/api`; your custom client appends the routes.
 Do not follow redirects on authenticated pool requests.
 
 Before requesting paid work, check these routes:
 
-- `GET /api/v2/capabilities` is public. Check `api_version: "2.0"`,
+- `GET /api/capabilities` is public. Check `api_version: "2.0"`,
   `assignment_unit: "whole-benchmark"` and `work_enabled: true`. If new work is
   paused or disabled, wait for the operator; receiving a token does not enable it.
-- `GET /api/v2/member/balance` with both headers confirms that the execution
+- `GET /api/member/balance` with both headers confirms that the execution
   token belongs to your account and reports available funds, collateral and slots.
-- `GET /api/v2/release` is public and supplies the paired release and, as
+- `GET /api/release` is public and supplies the paired release and, as
   `runtime_images`, the official challenge runtime images the pool has pinned by
   digest; each assignment names the one to run. Check the runtimes your machines
   will use before offering capacity.
@@ -95,7 +95,7 @@ benchmarks.
 Persist a unique request key and the exact offer before sending this JSON:
 
 ```http
-POST /api/v2/work-requests
+POST /api/work-requests
 Authorization: Bearer <execution-token>
 X-InnoPool-Version: 2.0
 Content-Type: application/json
@@ -110,13 +110,13 @@ Content-Type: application/json
 
 This example could describe three compatible machines offering four simultaneous
 nonce computations each. The POST returns a request `id`. Save it and poll
-`GET /api/v2/work-requests/{id}` with the same headers.
+`GET /api/work-requests/{id}` with the same headers.
 
 | Request state | Your master does this |
 |---|---|
-| `queued` | Wait. Refresh using `POST /api/v2/work-requests/{id}/refresh` with `{}` before `expires_at`, while that capacity remains available. The default offer lifetime is 60 seconds. |
+| `queued` | Wait. Refresh using `POST /api/work-requests/{id}/refresh` with `{}` before `expires_at`, while that capacity remains available. The default offer lifetime is 60 seconds. |
 | `reserved` | Wait for TIG acceptance; a slot and collateral have been reserved. Do not compute yet. |
-| `assigned` | Read `benchmark_id` and fetch `GET /api/v2/benchmarks/{benchmark_id}`. |
+| `assigned` | Read `benchmark_id` and fetch `GET /api/benchmarks/{benchmark_id}`. |
 | `active`, `verification_failed`, `expired`, `rejected`, `cancelled` | Record the terminal outcome. Reconcile any saved benchmark before offering replacement work. |
 
 After an uncertain POST response, resend the same saved key and offer. Never
@@ -132,7 +132,7 @@ The benchmark GET returns `assignment_payload`, `assignment_digest`,
 2. Validate the offered compute type, assignment settings, nonce count, fuel
    budget, hyperparameters, algorithm archive SHA-256 and the pinned runtime
    image named by `runtime_image`.
-3. Send `POST /api/v2/benchmarks/{benchmark_id}/acknowledge` with
+3. Send `POST /api/benchmarks/{benchmark_id}/acknowledge` with
    `{"assignment_digest":"<the-returned-digest>"}` and the authentication/version
    headers.
 4. Save the confirmed `handed_over_at` timestamp. If the response is lost, repeat
@@ -149,10 +149,10 @@ scheduling and transport. A GET alone does not establish handover.
 Your master retains the complete assignment and each output leaf and verified
 quality, covering nonce `0` through `num_nonces - 1`. When all outputs are saved:
 
-1. Upload `POST /api/v2/benchmarks/{benchmark_id}/results` containing one
+1. Upload `POST /api/benchmarks/{benchmark_id}/results` containing one
    `merkle_root` and the int32 `solution_quality` array for every nonce in order.
 2. Poll the benchmark GET for authoritative `sampled_nonces`. Upload exactly those
-   proofs to `POST /api/v2/benchmarks/{benchmark_id}/proofs` as `merkle_proofs` in
+   proofs to `POST /api/benchmarks/{benchmark_id}/proofs` as `merkle_proofs` in
    TIG's leaf/encoded-branch format against the committed root.
 3. Continue polling until TIG activation, verification failure or definitive
    expiry. `stored: true` confirms pool storage, not TIG acceptance.

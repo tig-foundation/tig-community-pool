@@ -168,7 +168,7 @@ class DirectBinaryTests(DatabaseCase):
         submissions.record_response(self.db, intent['id'], {'status': 200, 'body': {'benchmark_id': 'b' * 32}})
         assigned = submissions.publish_assignment(self.db, row['id'], self.precommit(row),
             evidence={'fixture': True}, artifact_origin='https://pool.example')
-        self.assertEqual(assigned['assignment']['binary_url'], 'https://pool.example/api/v2/artifacts/' + digest)
+        self.assertEqual(assigned['assignment']['binary_url'], 'https://pool.example/api/artifacts/' + digest)
         self.assertEqual(read_archive(self.db, digest), payload)
         self.assertEqual(self.row('SELECT count(*) AS n FROM reservation_binaries')['n'], 0)
 

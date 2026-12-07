@@ -87,7 +87,7 @@ runtime tag names, and appends the result to the `runtime_images` table
 `runtime_image_refresh_seconds` (default 3600). Each assignment carries the
 image for its challenge as `runtime_image`; members pull it themselves and the
 pool downloads nothing. The operator page lists the current pins read-only,
-`GET /api/v2/runtime-images` serves them with challenge names and resolution
+`GET /api/runtime-images` serves them with challenge names and resolution
 times, the served release carries the same map as `runtime_images`, and the
 public capabilities route reports the ids as `offered_challenges`. Each
 reservation's evidence records `pinned_challenges`, `excluded_challenges` and
@@ -100,7 +100,7 @@ are inert history.
 
 ## Pausing new work
 
-`POST /api/v2/operator/controls/new-work` takes `paused`, `reason` and an
+`POST /api/operator/controls/new-work` takes `paused`, `reason` and an
 `event_key`. The change is audited and idempotent. Replaying an old pause event
 does not undo a later resume: a request whose key was already recorded returns
 the recorded event with `replayed: true` and applies nothing, so a tool that

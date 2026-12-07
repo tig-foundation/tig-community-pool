@@ -67,12 +67,12 @@ automated; the operator records a reward receipt by hand (see
 
 | Route | Authority / behavior |
 |---|---|
-| `GET /api/v2/capabilities` | Public; advertises v2 and actual deployment/work-pause flags. |
-| `POST /api/v2/auth/challenges`, `/sessions` | Wallet challenge and one-use signature verification. |
-| `POST /api/v2/auth/execution-tokens`, `/revoke` | Wallet session only. |
-| `GET /api/v2/member/balance`, `/journal` | Member token; exact amounts encoded as decimal strings. |
-| `POST /api/v2/operator/members/{id}/multiplier` | Separate operator credential; actor, reason and immutable revision recorded. |
-| `POST /api/v2/withdrawals` | Wallet session, available funds, one pending request, seven days since previous payment; funds actions disabled by default. |
+| `GET /api/capabilities` | Public; advertises v2 and actual deployment/work-pause flags. |
+| `POST /api/auth/challenges`, `/sessions` | Wallet challenge and one-use signature verification. |
+| `POST /api/auth/execution-tokens`, `/revoke` | Wallet session only. |
+| `GET /api/member/balance`, `/journal` | Member token; exact amounts encoded as decimal strings. |
+| `POST /api/operator/members/{id}/multiplier` | Separate operator credential; actor, reason and immutable revision recorded. |
+| `POST /api/withdrawals` | Wallet session, available funds, one pending request, seven days since previous payment; funds actions disabled by default. |
 
 The deployed service runs behind Cloudflare and origin HTTPS, with operator
 access controls, protected credentials and lifecycle routes. Use the configured

@@ -127,20 +127,20 @@ class DashboardBrowserTests(DatabaseCase):
                 initial_capabilities.append(route)
             else:
                 route.continue_()
-        page.route(self.api_origin + '/api/v2/capabilities', delay_initial_settings)
+        page.route(self.api_origin + '/api/capabilities', delay_initial_settings)
         errors = []
         page.on('pageerror', lambda error: errors.append(str(error)))
         page.goto(self.origin + '/join')
         guide = page.locator('#master-setup-guide')
         expect(guide).to_be_visible()
         expect(page.locator('#member-content')).not_to_be_visible()
-        expect(guide).to_contain_text(self.api_origin + '/api/v2')
+        expect(guide).to_contain_text(self.api_origin + '/api')
         expect(guide).not_to_contain_text('__API_ORIGIN__')
         self.assertEqual(page.locator('nav a').all_inner_texts(), ['Member account', 'Operator'])
         expect(page.locator('nav a[aria-current=page]')).to_have_text('Member account')
         guide.get_by_text('Pool connection and receiving a benchmark', exact=True).click()
         expect(guide).to_contain_text('X-InnoPool-Version: 2.0')
-        expect(guide).to_contain_text('POST /api/v2/benchmarks/{benchmark_id}/acknowledge')
+        expect(guide).to_contain_text('POST /api/benchmarks/{benchmark_id}/acknowledge')
         self.assertLessEqual(page.evaluate('document.documentElement.scrollWidth'), 390)
         page.get_by_role('button', name='Connect wallet', exact=True).click()
         expect(page.locator('#member-content')).to_be_visible()
@@ -189,7 +189,7 @@ class DashboardBrowserTests(DatabaseCase):
         page.get_by_label('Concurrent nonce workers').fill('3')
         page.get_by_role('button',name='Show installation steps',exact=True).click()
         expect(page.locator('#worker-install-command')).to_contain_text('--resource GPU --compute-type aws_g4dn --workers 3')
-        expect(page.locator('#worker-installer-download')).to_have_attribute('href',self.api_origin+'/api/v2/install-worker')
+        expect(page.locator('#worker-installer-download')).to_have_attribute('href',self.api_origin+'/api/install-worker')
         expect(page.locator('#worker-install-command')).to_contain_text('--pool '+self.api_origin)
         expect(page.locator('#collateral')).to_have_text('50')
         page.get_by_label('Withdraw TIG',exact=True).fill('40.000000000000000001')
@@ -201,7 +201,7 @@ class DashboardBrowserTests(DatabaseCase):
         execution=page.locator('#worker-token').input_value()
         self.assertGreater(len(execution),30)
         with TestClient(self.app) as client:
-            result=client.post('/api/v2/withdrawals',json={'amount':'1','request_key':'worker-must-not-withdraw'},
+            result=client.post('/api/withdrawals',json={'amount':'1','request_key':'worker-must-not-withdraw'},
                 headers={'Authorization':'Bearer '+execution})
             self.assertEqual(result.status_code,401)
 
@@ -273,7 +273,7 @@ class DashboardBrowserTests(DatabaseCase):
         page.locator('#active-tokens').get_by_role('button',name='Revoke',exact=True).click()
         expect(page.locator('#worker-token-box')).not_to_be_visible()
         with TestClient(self.app) as client:
-            self.assertEqual(client.get('/api/v2/member/balance',headers={'Authorization':'Bearer '+execution}).status_code,401)
+            self.assertEqual(client.get('/api/member/balance',headers={'Authorization':'Bearer '+execution}).status_code,401)
 
         funding.record(self.db,funding_capture())
         operator.locator('#refresh-operator').click()

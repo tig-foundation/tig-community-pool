@@ -299,7 +299,7 @@ def create_app(settings):
             raise HTTPException(503, 'verified custody payment configuration is not enabled')
         return app.state.payment_chain
 
-    @app.get("/api/v2/capabilities")
+    @app.get("/api/capabilities")
     def capabilities():
         paused=controls.paused(database)
         blocked=controls.blocked(database)
@@ -320,45 +320,45 @@ def create_app(settings):
         if served is None:raise HTTPException(503,'a verified paired release has not been configured')
         return served
 
-    @app.get('/api/v2/release')
+    @app.get('/api/release')
     def paired_release():
         return response(recorded_release())
 
-    @app.get('/api/v2/runtime-images')
+    @app.get('/api/runtime-images')
     def pinned_runtime_images():
         recorded_release()
         return response({'runtime_version':release['runtime_version'],'images':runtime_images.rows(database,release['runtime_version'])})
 
-    @app.get('/api/v2/install-worker')
+    @app.get('/api/install-worker')
     def installer_download():
         recorded_release()
         return Response(settings.worker_installer,media_type='text/x-python',headers={
             'Content-Disposition':'attachment; filename="install_worker_v2.py"','Cache-Control':'no-store'})
 
-    @app.get('/api/v2/worker-installation')
+    @app.get('/api/worker-installation')
     def worker_installation(resource:str,compute_type:str,workers:int=1):
         return response(releases.installation(recorded_release(),api_origin,resource,compute_type,workers,offered=offered))
 
-    @app.post("/api/v2/auth/challenges")
+    @app.post("/api/auth/challenges")
     def challenge(body: WalletChallenge):
         return response(auth.challenge(body.wallet))
 
-    @app.get("/api/v2/artifacts/{digest}")
+    @app.get("/api/artifacts/{digest}")
     def public_algorithm_archive(digest: str):
         if not re.fullmatch(r"[0-9a-f]{64}",digest):raise HTTPException(404,"unknown algorithm archive")
         archive=artifacts.read_archive(database,digest)
         return Response(archive,media_type="application/octet-stream",headers={
             "ETag":'"'+digest+'"',"Cache-Control":"public, max-age=86400, immutable"})
 
-    @app.post("/api/v2/auth/sessions")
+    @app.post("/api/auth/sessions")
     def session(body: WalletSignature):
         return response(auth.verify(body.challenge_id, body.signature))
 
-    @app.post("/api/v2/auth/execution-tokens")
+    @app.post("/api/auth/execution-tokens")
     def execution_token(token=Depends(bearer)):
         return response({"token": auth.issue_execution_token(token), "expires_in": 30 * 86400})
 
-    @app.get('/api/v2/auth/execution-tokens')
+    @app.get('/api/auth/execution-tokens')
     def execution_tokens(member_id=Depends(wallet_principal)):
         with database.transaction() as cursor:
             cursor.execute("""SELECT digest AS id,created_at,expires_at FROM tokens WHERE member_id=%s
@@ -366,7 +366,7 @@ def create_app(settings):
                 ORDER BY created_at DESC LIMIT 100""",(member_id,))
             return response({'tokens':cursor.fetchall()})
 
-    @app.post('/api/v2/auth/execution-tokens/{identity}/revoke')
+    @app.post('/api/auth/execution-tokens/{identity}/revoke')
     def revoke_execution_token(identity:str,member_id=Depends(wallet_principal)):
         if not re.fullmatch(r'[0-9a-f]{64}',identity):raise HTTPException(404,'unknown execution token')
         with database.transaction() as cursor:
@@ -375,35 +375,35 @@ def create_app(settings):
             if not cursor.fetchone():raise HTTPException(404,'unknown execution token')
         return response({'revoked':True})
 
-    @app.post("/api/v2/auth/revoke")
+    @app.post("/api/auth/revoke")
     def revoke(body: RevokeToken, token=Depends(bearer)):
         auth.revoke(token, body.token)
         return response({"revoked": True})
 
-    @app.post('/api/v2/member/withdrawal-wallet/challenges')
+    @app.post('/api/member/withdrawal-wallet/challenges')
     def withdrawal_wallet_challenge(body: WalletChallenge, member_id=Depends(wallet_principal)):
         return response(auth.withdrawal_wallet_challenge(member_id,body.wallet))
 
-    @app.post('/api/v2/member/withdrawal-wallet')
+    @app.post('/api/member/withdrawal-wallet')
     def change_withdrawal_wallet(body: WalletSignature, member_id=Depends(wallet_principal)):
         return response(auth.verify_withdrawal_wallet(member_id,body.challenge_id,body.signature))
 
-    @app.get("/api/v2/member/balance")
+    @app.get("/api/member/balance")
     def balance(member_id=Depends(principal)):
         result = members.balances(database, member_id)
         for key in ("available", "collateral", "pending_withdrawals"):
             result[key] = str(result[key])
         return response(result)
 
-    @app.get('/api/v2/member/dashboard')
+    @app.get('/api/member/dashboard')
     def member_dashboard(limit:int=50,offset:int=0,member_id=Depends(principal)):
         return response(dashboard.member(database,member_id,limit=limit,offset=offset))
 
-    @app.get('/api/v2/operator/dashboard')
+    @app.get('/api/operator/dashboard')
     def operator_dashboard(limit:int=50,offset:int=0,actor=Depends(operator)):
         return response(dashboard.operator(database,limit=limit,offset=offset))
 
-    @app.get('/api/v2/operator/custody')
+    @app.get('/api/operator/custody')
     def custody_dashboard(actor=Depends(operator)):
         state=chain_observer.status(database)
         with database.transaction() as cursor:
@@ -416,13 +416,13 @@ def create_app(settings):
             cursor.execute('SELECT id,kind,details,created_at FROM chain_alerts ORDER BY id DESC LIMIT 50')
             return response({'observation':state,'unattributed':unmatched,'alerts':cursor.fetchall()})
 
-    @app.post('/api/v2/operator/custody/receive-token')
+    @app.post('/api/operator/custody/receive-token')
     def receive_token(body:CustodyReceipt,actor=Depends(operator)):
         if body.log_index is None:raise HTTPException(400,'an exact transfer event index is required')
         chain=custody_chain()
         return response({'destination':deposits.receive(database,chain.transfer(body.tx_hash,body.log_index))})
 
-    @app.post('/api/v2/operator/custody/receive-native')
+    @app.post('/api/operator/custody/receive-native')
     def receive_native(body:NativeCustodyReceipt,actor=Depends(operator)):
         if body.log_index is not None:raise HTTPException(400,'a native funding transaction has no token event index')
         chain=custody_chain()
@@ -434,7 +434,7 @@ def create_app(settings):
             native_funding.receive(database,receipt,actor=actor)
         return response({'received':True})
 
-    @app.post('/api/v2/operator/custody/attribute-deposit')
+    @app.post('/api/operator/custody/attribute-deposit')
     def attribute_deposit(body:DepositAttribution,actor=Depends(operator)):
         if body.log_index is None:raise HTTPException(400,'an exact transfer event index is required')
         if bool(body.member_wallet)==body.operator_funding:raise HTTPException(400,'choose a verified member wallet or operator funding')
@@ -450,20 +450,20 @@ def create_app(settings):
         return response({'destination':deposits.attribute_reviewed(database,chain.transfer(body.tx_hash,body.log_index),
             actor=actor,evidence={'operator_review':body.reason},member_id=member_id,operator=body.operator_funding)})
 
-    @app.post('/api/v2/operator/controls/new-work')
+    @app.post('/api/operator/controls/new-work')
     def pause_new_work(body:PauseChange,actor=Depends(operator)):
         return response(controls.set_pause(database,body.paused,actor=actor,reason=body.reason,event_key=body.event_key))
 
-    @app.get('/api/v2/operator/spending')
+    @app.get('/api/operator/spending')
     def spending_dashboard(actor=Depends(operator)):
         return response(spending.status(database))
 
-    @app.post('/api/v2/operator/spending-cap')
+    @app.post('/api/operator/spending-cap')
     def set_spending_cap(body:SpendingCap,actor=Depends(operator)):
         return response(spending.set_cap(database,window_seconds=body.window_seconds,actor=actor,reason=body.reason,
             event_key=body.event_key,**{name:int(getattr(body,name)) for name in spending.FIELDS}))
 
-    @app.get('/api/v2/operator/funding')
+    @app.get('/api/operator/funding')
     def funding_dashboard(actor=Depends(operator)):
         state=funding.status(database)
         policy=None
@@ -477,12 +477,12 @@ def create_app(settings):
                 ORDER BY (t.state IN ('uncertain','awaiting_protocol')) DESC,t.sent_at DESC LIMIT 100''')
             return response({'observation':state,'policy':policy,'topups':cursor.fetchall()})
 
-    @app.get('/api/v2/operator/pilot')
+    @app.get('/api/operator/pilot')
     def pilot_dashboard(actor=Depends(operator)):
         from . import pilot
         return response(pilot.status(database))
 
-    @app.post('/api/v2/operator/topups')
+    @app.post('/api/operator/topups')
     def prepare_topup(body:TopupRequest,actor=Depends(operator)):
         # Recover the original recorded intent even if new sends or RPC are unavailable.
         with database.transaction() as cursor:
@@ -505,13 +505,13 @@ def create_app(settings):
         value.pop('preflight',None)
         return response(value)
 
-    @app.get('/api/v2/operator/topups/{identity}')
+    @app.get('/api/operator/topups/{identity}')
     def topup_instructions(identity:uuid.UUID,actor=Depends(operator)):
         value=topups.instructions(database,identity)
         value.pop('preflight',None)
         return response(value)
 
-    @app.post('/api/v2/operator/topups/{identity}/reconcile')
+    @app.post('/api/operator/topups/{identity}/reconcile')
     def reconcile_topup(identity:uuid.UUID,body:WithdrawalReconcile,actor=Depends(operator)):
         chain=custody_chain()
         attempt=topups.instructions(database,identity)
@@ -523,7 +523,7 @@ def create_app(settings):
         token=chain.transfer(tx_hash,index) if index is not None else None
         return response(exact_json(topups.reconcile(database,identity,tx,token)))
 
-    @app.post('/api/v2/operator/topups/{identity}/confirm')
+    @app.post('/api/operator/topups/{identity}/confirm')
     def confirm_topup(identity:uuid.UUID,actor=Depends(operator)):
         state=funding.status(database)
         if not state.get('observation',{}).get('complete'):
@@ -543,7 +543,7 @@ def create_app(settings):
         if isinstance(value,(list,tuple)):return [exact_json(child) for child in value]
         return value
 
-    @app.get('/api/v2/operator/rounds/{number}/preview')
+    @app.get('/api/operator/rounds/{number}/preview')
     def preview_round(number:int,actor=Depends(operator)):
         value=settlement.preview(database,number,latest_seal(number))
         with database.transaction() as cursor:
@@ -551,12 +551,12 @@ def create_app(settings):
             value['member_wallets']={str(row['id']):row['wallet'] for row in cursor.fetchall()}
         return response(exact_json(value))
 
-    @app.post('/api/v2/operator/rounds/{number}/settle')
+    @app.post('/api/operator/rounds/{number}/settle')
     def settle_round(number:int,body:SettlementApproval,actor=Depends(operator)):
         if not settings.settlement_enabled:raise HTTPException(503,'verified live settlement adapters are not enabled')
         return response(exact_json(settlement.allocate(database,number,latest_seal(number),expected_digest=body.input_digest)))
 
-    @app.post('/api/v2/operator/collateral/{identity}/finalize')
+    @app.post('/api/operator/collateral/{identity}/finalize')
     def finalize_hold(identity:uuid.UUID,actor=Depends(operator)):
         if not settings.settlement_enabled:raise HTTPException(503,'verified live settlement adapters are not enabled')
         with database.transaction() as cursor:
@@ -565,18 +565,18 @@ def create_app(settings):
             if not row:raise FundsError('unknown collateral hold')
         return response(settlement.finalize_collateral(database,identity,latest_seal(row['creation_round'])))
 
-    @app.post('/api/v2/operator/benchmarks/{identity}/return-unhanded-collateral')
+    @app.post('/api/operator/benchmarks/{identity}/return-unhanded-collateral')
     def return_unhanded_collateral(identity:uuid.UUID,body:WithdrawalRelease,actor=Depends(operator)):
         row=benchmarks.release_unhanded(database,identity,actor=actor,reason=body.reason,event_key=body.event_key)
         return response({'reservation_id':str(row['id']),'benchmark_id':row['benchmark_id'],
             'state':row['state'],'collateral_outcome':row['collateral_outcome'],'amount':str(row['amount'])})
 
-    @app.post('/api/v2/operator/collateral/{identity}/release')
+    @app.post('/api/operator/collateral/{identity}/release')
     def release_collateral_early(identity:uuid.UUID,body:CollateralRelease,actor=Depends(operator)):
         result=benchmarks.release_collateral(database,identity,amount=int(body.amount),actor=actor,reason=body.reason,event_key=body.event_key)
         return response({key:(None if value is None else str(value)) for key,value in result.items()})
 
-    @app.get("/api/v2/member/journal")
+    @app.get("/api/member/journal")
     def journal(member_id=Depends(principal), limit: int = 100):
         if not 1 <= limit <= 200:
             raise HTTPException(400, "limit must be between 1 and 200")
@@ -590,29 +590,29 @@ def create_app(settings):
                 (members.available(member_id), member_id, member_id, limit))
             return response({"entries": cursor.fetchall()})
 
-    @app.post("/api/v2/operator/members/{member_id}/multiplier")
+    @app.post("/api/operator/members/{member_id}/multiplier")
     def change_multiplier(member_id: uuid.UUID, body: MultiplierChange, actor=Depends(operator)):
         return response(members.set_multiplier(database, member_id, body.multiplier,
             actor=actor, reason=body.reason, event_key=body.event_key))
 
-    @app.post("/api/v2/withdrawals")
+    @app.post("/api/withdrawals")
     def withdraw(body: WithdrawalRequest, member_id=Depends(wallet_principal)):
         if not settings.funds_enabled:
             raise HTTPException(503, "member funds operations are not enabled")
         return response(withdrawals.request(database, member_id, body.request_key, int(body.amount)))
 
-    @app.get('/api/v2/member/withdrawals')
+    @app.get('/api/member/withdrawals')
     def member_withdrawals(member_id=Depends(principal)):
         with database.transaction() as cursor:
             cursor.execute('SELECT * FROM withdrawals WHERE member_id=%s ORDER BY created_at DESC LIMIT 100', (member_id,))
             return response({'withdrawals': cursor.fetchall()})
 
-    @app.post('/api/v2/withdrawals/{identity}/cancel')
+    @app.post('/api/withdrawals/{identity}/cancel')
     def cancel_withdrawal(identity: uuid.UUID, body: WithdrawalRelease, member_id=Depends(wallet_principal)):
         return response(withdrawals.release(database, identity, member_id=member_id, actor='member:'+str(member_id),
             reason=body.reason, event_key=body.event_key))
 
-    @app.get('/api/v2/operator/withdrawals')
+    @app.get('/api/operator/withdrawals')
     def operator_withdrawals(actor=Depends(operator)):
         with database.transaction() as cursor:
             cursor.execute('''SELECT w.*,m.wallet,r.chain_id,r.token,r.sender,r.fee_model FROM withdrawals w
@@ -624,7 +624,7 @@ def create_app(settings):
                 WHERE a.withdrawal_id=ANY(%s) ORDER BY a.sent_at''', ([row['id'] for row in requests],))
             return response({'withdrawals': requests, 'attempts': cursor.fetchall()})
 
-    @app.get('/api/v2/operator/income')
+    @app.get('/api/operator/income')
     def operator_income(actor=Depends(operator)):
         with database.transaction() as cursor:
             cursor.execute("SELECT balance FROM accounts WHERE id='operator:custody:TIG'")
@@ -637,7 +637,7 @@ def create_app(settings):
             'withdrawable': str(max(0, int(available) - income_reserve)) if income_reserve is not None else '0',
             'enabled': settings.funds_enabled and income_wallet is not None})
 
-    @app.post('/api/v2/operator/income/withdrawals')
+    @app.post('/api/operator/income/withdrawals')
     def request_operator_withdrawal(body: OperatorWithdrawalRequest, actor=Depends(operator)):
         if not settings.funds_enabled or income_wallet is None:
             raise HTTPException(503, 'operator income withdrawals are not configured or enabled')
@@ -654,7 +654,7 @@ def create_app(settings):
             if row['recipient'] != income_wallet:
                 raise Conflict('income wallet changed; reject this unsent request and create one for the configured wallet')
 
-    @app.post('/api/v2/operator/withdrawals/{identity}/approve')
+    @app.post('/api/operator/withdrawals/{identity}/approve')
     def approve_withdrawal(identity: uuid.UUID, body: WithdrawalReview, actor=Depends(operator)):
         if not settings.funds_enabled: raise HTTPException(503, 'new payments are paused')
         operator_payout_policy(identity)
@@ -662,11 +662,11 @@ def create_app(settings):
         return response(withdrawals.approve(database, identity, chain.network, fee_model=settings.withdrawal_fee_model,
             actor=actor, evidence={'operator_review': body.reason}))
 
-    @app.post('/api/v2/operator/withdrawals/{identity}/reject')
+    @app.post('/api/operator/withdrawals/{identity}/reject')
     def reject_withdrawal(identity: uuid.UUID, body: WithdrawalRelease, actor=Depends(operator)):
         return response(withdrawals.release(database, identity, actor=actor, reason=body.reason, event_key=body.event_key))
 
-    @app.post('/api/v2/operator/withdrawals/{identity}/begin')
+    @app.post('/api/operator/withdrawals/{identity}/begin')
     def begin_withdrawal(identity: uuid.UUID, body: WithdrawalSend, actor=Depends(operator)):
         if not settings.funds_enabled: raise HTTPException(503, 'new payments are paused')
         chain = custody_chain()
@@ -685,7 +685,7 @@ def create_app(settings):
         value.pop('preflight',None)
         return response(value)
 
-    @app.post('/api/v2/operator/withdrawal-attempts/{identity}/reconcile')
+    @app.post('/api/operator/withdrawal-attempts/{identity}/reconcile')
     def reconcile_withdrawal(identity: uuid.UUID, body: WithdrawalReconcile, actor=Depends(operator)):
         chain = custody_chain()
         attempt = withdrawals.instructions(database,identity)
@@ -712,7 +712,7 @@ def create_app(settings):
         token = chain.transfer(tx_hash,index) if index is not None else None
         return response(withdrawals.reconcile(database,identity,tx,token))
 
-    @app.post('/api/v2/operator/withdrawal-attempts/{identity}/recover-sponsored')
+    @app.post('/api/operator/withdrawal-attempts/{identity}/recover-sponsored')
     def recover_sponsored_withdrawal(identity: uuid.UUID, body: SponsoredWithdrawalRecovery, actor=Depends(operator)):
         chain = custody_chain()
         attempt = withdrawals.instructions(database, identity)
@@ -735,13 +735,13 @@ def create_app(settings):
             if matches:index=matches[0]
         return index
 
-    @app.get('/api/v2/operator/withdrawal-attempts/{identity}')
+    @app.get('/api/operator/withdrawal-attempts/{identity}')
     def payment_instructions(identity:uuid.UUID,actor=Depends(operator)):
         value=withdrawals.instructions(database,identity)
         value.pop('preflight',None)
         return response(value)
 
-    @app.post("/api/v2/work-requests", dependencies=[Depends(compatible)], description=(
+    @app.post("/api/work-requests", dependencies=[Depends(compatible)], description=(
         "Request one whole benchmark for the authenticated member. A member's master "
         "may distribute nonce computation across machines compatible with the offered "
         "compute type. The member manages that coordination and returns one complete result."))
@@ -754,32 +754,32 @@ def create_app(settings):
             resource=body.resource, compute_type=body.compute_type, capacity=body.capacity.model_dump(),
             ttl_seconds=settings.offer_ttl_seconds))
 
-    @app.get("/api/v2/work-requests/{identity}", dependencies=[Depends(compatible)])
+    @app.get("/api/work-requests/{identity}", dependencies=[Depends(compatible)])
     def work_request_status(identity: uuid.UUID, member_id=Depends(principal)):
         return response(work_requests.get(database, identity, member_id))
 
-    @app.post("/api/v2/work-requests/{identity}/refresh", dependencies=[Depends(compatible)])
+    @app.post("/api/work-requests/{identity}/refresh", dependencies=[Depends(compatible)])
     def refresh_work_request(identity: uuid.UUID, member_id=Depends(principal)):
         return response(work_requests.refresh(database, identity, member_id, settings.offer_ttl_seconds))
 
-    @app.get("/api/v2/benchmarks/{identity}", dependencies=[Depends(compatible)])
+    @app.get("/api/benchmarks/{identity}", dependencies=[Depends(compatible)])
     def benchmark_status(identity: str, member_id=Depends(principal)):
         return response(member_protocol.get(database, identity, member_id))
 
-    @app.post("/api/v2/benchmarks/{identity}/acknowledge", dependencies=[Depends(compatible)], description=(
+    @app.post("/api/benchmarks/{identity}/acknowledge", dependencies=[Depends(compatible)], description=(
         "Confirm durable receipt of the exact assignment. Member responsibility starts "
         "with confirmed handover, including when computation is delegated to helper machines."))
     def handover(identity: str, body: Acknowledge, member_id=Depends(principal)):
         return response(member_protocol.acknowledge(database, identity, member_id, body.assignment_digest))
 
-    @app.post("/api/v2/benchmarks/{identity}/results", dependencies=[Depends(compatible)], description=(
+    @app.post("/api/benchmarks/{identity}/results", dependencies=[Depends(compatible)], description=(
         "Store one whole-benchmark Merkle root and all nonce qualities in nonce order. "
         "A member's master aggregates any helper outputs before uploading. "
         "A stored response acknowledges pool storage; TIG activation is confirmed separately."))
     def result_upload(identity: str, body: dict, member_id=Depends(principal)):
         return response(member_protocol.results(database, identity, member_id, body))
 
-    @app.post("/api/v2/benchmarks/{identity}/proofs", dependencies=[Depends(compatible)], description=(
+    @app.post("/api/benchmarks/{identity}/proofs", dependencies=[Depends(compatible)], description=(
         "Store proofs for exactly TIG's authoritative sampled nonces against the committed "
         "whole-benchmark root. The member's master retains the required output evidence."))
     def proof_upload(identity: str, body: dict, member_id=Depends(principal)):

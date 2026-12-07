@@ -130,7 +130,7 @@ for a direct transfer. The equivalent operator API request is:
 {"tx_hash":"<full transaction hash>","trace_address":[5,0]}
 ```
 
-Send it to `POST /api/v2/operator/custody/receive-native`. The path comes from
+Send it to `POST /api/operator/custody/receive-native`. The path comes from
 the verified trace; it is not the transaction's log index or an explorer's
 flattened row number. No amount or sender can be supplied by the caller.
 

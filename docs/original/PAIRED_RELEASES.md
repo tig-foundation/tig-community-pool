@@ -24,15 +24,15 @@ Changing the caller's configuration object cannot change the served pair.
 
 | Route | Behavior |
 |---|---|
-| `GET /api/v2/capabilities` | Includes the canonical manifest SHA-256 as `release_digest` and the recorded `pool_commit`. |
-| `GET /api/v2/release` | Returns the validated manifest. |
-| `GET /api/v2/install-worker` | Downloads the checked installer bytes as `install_worker_v2.py`. |
-| `GET /api/v2/worker-installation` | Generates instructions for one compatible `resource`, `compute_type` and `workers` capacity. |
+| `GET /api/capabilities` | Includes the canonical manifest SHA-256 as `release_digest` and the recorded `pool_commit`. |
+| `GET /api/release` | Returns the validated manifest. |
+| `GET /api/install-worker` | Downloads the checked installer bytes as `install_worker_v2.py`. |
+| `GET /api/worker-installation` | Generates instructions for one compatible `resource`, `compute_type` and `workers` capacity. |
 
 These are public setup resources and do not grant member or operator authority.
 For a separate API hostname, set `api_origin` independently of the wallet-login
 website `origin`. Installer instructions and downloads use that API address;
-the member protocol remains `/api/v2`. The default keeps both addresses equal.
+the member protocol stays under `/api`. The default keeps both addresses equal.
 Downloads and metadata use `Cache-Control: no-store`. No installer is served if
 the release is absent or its supplied artifacts do not validate. Merely
 configuring release metadata does not enable member funds, work or settlement.
@@ -55,7 +55,7 @@ pinned for each active challenge at that runtime version, as
 The coordinator resolves them from the registry (see [DASHBOARD.md](DASHBOARD.md));
 a manifest that still carries a hand-pinned `runtime_images` map is refused at
 startup. `release_digest` covers the served document, so it changes when a pin
-does. `GET /api/v2/runtime-images` lists the same pins with the challenge
+does. `GET /api/runtime-images` lists the same pins with the challenge
 name and the time each was resolved.
 
 This is an interface example. A release producer must also record the tested

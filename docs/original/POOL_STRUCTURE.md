@@ -46,10 +46,10 @@ flowchart TD
   **Full (strict)**. A verified Cloudflare Origin CA certificate
   protects the Cloudflare-to-origin connection. Browser requests and normal
   worker API requests work. The scoped Browser Integrity Check exception
-  applies only to `/api/v2/` on the API hostname.
+  applies only to `/api/` on the API hostname.
 - **Cache public website files; keep live data uncached.** The browser loads
   the website from `pool.example`, then calls
-  `pool-api.example/api/v2` for login, balances and actions. Workers use
+  `pool-api.example/api` for login, balances and actions. Workers use
   that same API address for their work. Member and operator permissions remain
   distinct from worker permissions. API traffic must not receive browser
   challenge pages.
@@ -77,8 +77,8 @@ flowchart TD
   until imported; the pending-file snapshot covers them. See
   [the storage map](STORAGE_MAP.md).
 
-The existing API version remains `/api/v2`; the hostname split does not require
-renaming it to `/api/v1` or creating a second backend.
+The API paths stay under `/api`; the hostname split does not require
+renaming them or creating a second backend.
 
 The diagram shows pool connections and the optional member-managed helper
 arrangement. It does not establish validated multi-machine execution or a completed

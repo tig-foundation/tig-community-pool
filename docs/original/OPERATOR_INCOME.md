@@ -82,14 +82,14 @@ estimate of future expenses.
 
 ## API and verification
 
-- `GET /api/v2/operator/income` returns the configured address, reserve,
+- `GET /api/operator/income` returns the configured address, reserve,
   available operator balance, pending payouts, withdrawable amount and enabled
   state. Amounts are decimal integer strings.
-- `POST /api/v2/operator/income/withdrawals` accepts `amount`, `request_key` and
+- `POST /api/operator/income/withdrawals` accepts `amount`, `request_key` and
   `reason`. All calls require the operator credential. Retrying identical inputs
   returns the original request; a changed request with the same key conflicts.
 - Review, rejection, preparation, instruction recovery and reconciliation use
-  the existing `/api/v2/operator/withdrawals` and `withdrawal-attempts` routes.
+  the existing `/api/operator/withdrawals` and `withdrawal-attempts` routes.
   Results identify `kind: "operator"`; member lists exclude these records.
 
 Database and API tests cover reserve enforcement, concurrent requests/top-ups,

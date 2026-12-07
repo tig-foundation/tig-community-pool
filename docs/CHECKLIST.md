@@ -147,6 +147,9 @@ Settings only changed by editing files on the server and restarting:
       (Step 16)
 - [ ] A pool already running on mainnet under the old names can't be upgraded
       in place: decide whether one needs moving, and plan it separately if so
+- [ ] Worker paired release: call `/api/...` instead of `/api/v2/...` (the
+      pool no longer answers the old paths); the three worker tests
+      re-enable themselves once the paired worker does
 - [ ] Rename the worker's own names in a paired release (`innopool-v2-member`,
       `X-InnoPool-Version`, `install_worker_v2.py`, `POOL_V2_EXECUTION_TOKEN`)
 - [ ] Rehearse a worker being interrupted and restarted on a member's machine

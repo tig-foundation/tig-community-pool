@@ -178,37 +178,37 @@ class OperatorWithdrawalApiTests(DatabaseCase):
         receipt = transfer(sender='0x'+'8'*40, amount=50*TIG)
         deposits.receive(self.db, receipt)
         deposits.attribute_reviewed(self.db, receipt, operator=True, actor='operator', evidence={'own_funds': True})
-        self.path = '/api/v2/operator/income/withdrawals'
+        self.path = '/api/operator/income/withdrawals'
 
     def test_only_operator_can_request_and_destination_cannot_be_supplied(self):
         signer = Account.create()
-        challenge = self.client.post('/api/v2/auth/challenges', json={'wallet': signer.address}).json()
+        challenge = self.client.post('/api/auth/challenges', json={'wallet': signer.address}).json()
         signature = Account.sign_message(encode_defunct(text=challenge['message']), signer.key).signature.hex()
-        session = self.client.post('/api/v2/auth/sessions', json={'challenge_id': challenge['id'], 'signature': signature}).json()
+        session = self.client.post('/api/auth/sessions', json={'challenge_id': challenge['id'], 'signature': signature}).json()
         member_headers = {'Authorization': 'Bearer '+session['token']}
-        worker = self.client.post('/api/v2/auth/execution-tokens', headers=member_headers).json()
+        worker = self.client.post('/api/auth/execution-tokens', headers=member_headers).json()
         worker_headers = {'Authorization': 'Bearer '+worker['token']}
         for headers in (member_headers, worker_headers):
-            self.assertEqual(self.client.get('/api/v2/operator/income', headers=headers).status_code, 403)
+            self.assertEqual(self.client.get('/api/operator/income', headers=headers).status_code, 403)
             self.assertEqual(self.client.post(self.path, json=self.body, headers=headers).status_code, 403)
         self.assertEqual(self.client.post(self.path, json=self.body).status_code, 401)
         self.assertEqual(self.client.post(self.path, json={**self.body, 'recipient': OTHER}, headers=self.headers).status_code, 422)
-        before = self.client.get('/api/v2/operator/income', headers=self.headers).json()
+        before = self.client.get('/api/operator/income', headers=self.headers).json()
         self.assertEqual((before['withdrawable'], before['reserve']), (str(40*TIG), str(10*TIG)))
         row = self.client.post(self.path, json=self.body, headers=self.headers)
         self.assertEqual(row.status_code, 200, row.text)
         self.assertEqual(row.json()['recipient'], INCOME)
         self.assertIsNone(row.json()['member_id'])
-        listed = self.client.get('/api/v2/operator/withdrawals', headers=self.headers).json()['withdrawals']
+        listed = self.client.get('/api/operator/withdrawals', headers=self.headers).json()['withdrawals']
         self.assertEqual(len(listed), 1)
         self.assertEqual(listed[0]['kind'], 'operator')
-        after = self.client.get('/api/v2/operator/income', headers=self.headers)
+        after = self.client.get('/api/operator/income', headers=self.headers)
         self.assertEqual(after.headers['cache-control'], 'no-store')
         self.assertEqual(after.json()['pending'], str(40*TIG))
         self.assertEqual(after.json()['withdrawable'], '0')
         self.assertEqual(self.balance()['available'], 100*TIG)
-        self.assertEqual(self.client.get('/api/v2/member/withdrawals', headers=member_headers).json()['withdrawals'], [])
-        cancelled = self.client.post('/api/v2/withdrawals/'+row.json()['id']+'/cancel',
+        self.assertEqual(self.client.get('/api/member/withdrawals', headers=member_headers).json()['withdrawals'], [])
+        cancelled = self.client.post('/api/withdrawals/'+row.json()['id']+'/cancel',
             json={'reason': 'not my funds', 'event_key': 'attack'}, headers=member_headers)
         self.assertEqual(cancelled.status_code, 400)
 
@@ -230,7 +230,7 @@ class OperatorWithdrawalApiTests(DatabaseCase):
             def transfer(self, *args, **kwargs): return chain.transfer(*args, **kwargs)
         self.app.state.payment_chain = SimulatedChain()
         row = self.client.post(self.path, json=self.body, headers=self.headers).json()
-        base = '/api/v2/operator/withdrawals/'+row['id']
+        base = '/api/operator/withdrawals/'+row['id']
         self.assertEqual(self.client.post(base+'/approve', json={'reason': 'checked'}, headers=self.headers).status_code, 200)
         body = {'request_key': 'send', 'fee_limit': '100'}
         begun = self.client.post(base+'/begin', json=body, headers=self.headers)
@@ -241,7 +241,7 @@ class OperatorWithdrawalApiTests(DatabaseCase):
         paused_app = create_app(replace(self.settings, funds_enabled=False, operator_income_wallet=None, operator_tig_reserve_units=None))
         paused_app.state.payment_chain = SimulatedChain()
         paused = TestClient(paused_app)
-        path = '/api/v2/operator/withdrawal-attempts/'+attempt['id']
+        path = '/api/operator/withdrawal-attempts/'+attempt['id']
         self.assertEqual(paused.get(path, headers=self.headers).json()['recipient'], INCOME)
         for _ in range(2):
             result = paused.post(path+'/reconcile', json={}, headers=self.headers)
@@ -254,7 +254,7 @@ class OperatorWithdrawalApiTests(DatabaseCase):
         for settings in (replace(self.settings, funds_enabled=False),
                          replace(self.settings, operator_income_wallet=None, operator_tig_reserve_units=None)):
             client = TestClient(create_app(settings))
-            self.assertFalse(client.get('/api/v2/operator/income', headers=self.headers).json()['enabled'])
+            self.assertFalse(client.get('/api/operator/income', headers=self.headers).json()['enabled'])
             self.assertEqual(client.post(self.path, json=self.body, headers=self.headers).status_code, 503)
         for values in ({'operator_income_wallet': None}, {'operator_tig_reserve_units': None},
                        {'operator_tig_reserve_units': '-1'}, {'operator_tig_reserve_units': 0},
@@ -264,14 +264,14 @@ class OperatorWithdrawalApiTests(DatabaseCase):
     def test_config_change_never_redirects_pending_request_and_release_works_while_paused(self):
         row = self.client.post(self.path, json=self.body, headers=self.headers).json()
         changed = TestClient(create_app(replace(self.settings, operator_income_wallet=OTHER)))
-        base = '/api/v2/operator/withdrawals/'+row['id']
+        base = '/api/operator/withdrawals/'+row['id']
         result = changed.post(base+'/approve', json={'reason': 'checked'}, headers=self.headers)
         self.assertEqual(result.status_code, 409, result.text)
         self.assertEqual(self.row('SELECT recipient FROM withdrawals WHERE id=%s', (row['id'],))['recipient'], INCOME)
         paused = TestClient(create_app(replace(self.settings, funds_enabled=False, operator_income_wallet=None, operator_tig_reserve_units=None)))
         released = paused.post(base+'/reject', json={'reason': 'choose new wallet', 'event_key': 'changed'}, headers=self.headers)
         self.assertEqual(released.status_code, 200, released.text)
-        self.assertEqual(self.client.get('/api/v2/operator/income', headers=self.headers).json()['available'], str(50*TIG))
+        self.assertEqual(self.client.get('/api/operator/income', headers=self.headers).json()['available'], str(50*TIG))
 
 
 if __name__ == '__main__':
