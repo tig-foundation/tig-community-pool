@@ -5,6 +5,7 @@ from pathlib import Path
 import shutil
 import subprocess
 import tempfile
+import time
 import unittest
 
 SCRIPT = Path(__file__).resolve().parents[1] / 'deploy/compose/pool-compose'
@@ -22,6 +23,7 @@ case "$1" in info) echo /var/lib/docker; exit 0 ;; esac
 case " $* " in
   *" ps "*) echo '[]' ;;
   *" run "*) cat >/dev/null; [ -z "$STUB_RUN_FAILS" ] || exit 1
+             [ -z "$STUB_RUN_SECONDS" ] || sleep "$STUB_RUN_SECONDS"
              echo '{"issues": ["from the container"]}'; exit "${STUB_RUN_CODE:-0}" ;;
 esac
 exit 0
@@ -82,6 +84,20 @@ class PoolComposeHealthTests(unittest.TestCase):
         self.assertEqual(record['issues'], [COULD_NOT_RUN])
         self.assertEqual(record['free_disk_bytes'], 100 * GiB)
         self.assertIn('/var/lib/docker', calls)
+
+    def test_two_runs_at_once_both_write_a_whole_record(self):
+        # A manual run while the timer's run is still going: each writes its own pending file.
+        (self.directory / 'deploy.env').write_text(f'POOL_COMMIT={"a" * 40}\nPOOL_CONFIG_DIR={self.config}\n')
+        env = {**self.env, 'STUB_RUN_SECONDS': '1'}
+        first = subprocess.Popen(['sh', str(SCRIPT), 'health'], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+        time.sleep(0.3)
+        second = subprocess.Popen(['sh', str(SCRIPT), 'health'], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+        results = [(process.wait(timeout=30), process.stderr.read().decode()) for process in (first, second)]
+        for process in (first, second):
+            process.stderr.close()
+        self.assertEqual(results, [(0, ''), (0, '')])
+        self.assertEqual(json.loads((self.status / 'status.json').read_text()), {'issues': ['from the container']})
+        self.assertEqual([path.name for path in self.status.iterdir()], ['status.json'])
 
     def test_issues_from_the_check_fail_the_run_and_a_clean_check_passes(self):
         code, record, calls = self.health(STUB_RUN_CODE='1')

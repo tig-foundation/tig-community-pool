@@ -95,6 +95,12 @@ class RetentionTests(DatabaseCase):
         record = json.loads(output.getvalue())
         self.assertEqual(record["backup_proof"]["kind"], "none")
         self.assertFalse(any(record["counts"].values()), record["counts"])
+        # No block or round floor moves. The capture cutoff does advance to 30 days ago, but with
+        # nothing older than that recorded, nothing is deleted.
+        floors = record["floors"]
+        self.assertEqual((floors["block_height"], floors["reporting_round"]),
+                         (floors["previous"]["block_height"], floors["previous"]["reporting_round"]))
+        self.assertIn("no observed blocks; floors unchanged", record["notes"])
         self.assertEqual(self.row("SELECT count(*) AS n FROM retention_runs")["n"], 1)
 
     def test_raw_blocks_expire_at_the_round_cap_and_derived_credit_stays(self):

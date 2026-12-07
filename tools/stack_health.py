@@ -57,7 +57,9 @@ def _containers(ps_output):
 
 def container_issues(ps_output):
     """`docker compose ps -a --format json`: one object per line, or a JSON array (older Compose)."""
-    found = {row.get('Service'): row for row in _containers(ps_output)}
+    # `ps -a` also lists `compose run` containers, labelled one-off; they say nothing about the service.
+    found = {row.get('Service'): row for row in _containers(ps_output)
+             if 'com.docker.compose.oneoff=True' not in str(row.get('Labels', ''))}
     services, issues = {}, []
     for name in SERVICES:
         row = found.get(name)
@@ -81,6 +83,8 @@ def certificate_issues(enddate, now):
         return record, ['origin certificate end date could not be read']
     remaining = int((expires - now).total_seconds() // 86400)
     record.update(expires_at_utc=expires.isoformat(), remaining_days=remaining)
+    if remaining < 0:
+        return record, [f'origin certificate expired {-remaining} days ago; renew it']
     if remaining < CERTIFICATE_WARNING_DAYS:
         return record, [f'origin certificate expires in {remaining} days; renew it']
     return record, []
@@ -99,10 +103,13 @@ def database_record(dsn, now):
             record['ledger_audit'] = ledger.audit(cursor)
     except Exception as error:
         return {}, ['database health check failed: ' + type(error).__name__]
-    issues = spending_issues(record['spending'])
-    if record['ledger_audit']:
-        issues.append('ledger audit requires attention')
-    issues.extend(block_issues(record['blocks'], now))
+    try:
+        issues = spending_issues(record['spending'])
+        if record['ledger_audit']:
+            issues.append('ledger audit requires attention')
+        issues.extend(block_issues(record['blocks'], now))
+    except Exception as error:
+        return record, ['database health rules failed: ' + type(error).__name__]
     return record, issues
 
 

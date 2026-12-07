@@ -139,10 +139,14 @@ if [ "${1:-}" = health ]; then
     if [ -f "$certificate" ] && enddate=$(openssl x509 -enddate -noout -in "$certificate"); then
         set -- "$@" --certificate-enddate "${enddate#notAfter=}"
     fi
+    # Each run writes its own pending file, so a manual run during the
+    # timer's never mixes the two records.
+    pending=$(mktemp "$STATUS/.status.XXXXXX")
+    trap 'rm -f "$pending"' EXIT
     code=0
     compose ps -a --format json | compose run --rm -T health python tools/stack_health.py "$@" \
-        > "$STATUS/status.json.pending" || code=$?
-    if [ ! -s "$STATUS/status.json.pending" ]; then
+        > "$pending" || code=$?
+    if [ ! -s "$pending" ]; then
         # The check itself couldn't run: still leave a record that says so,
         # with what was found here.
         issues='"health check could not run"'
@@ -150,10 +154,10 @@ if [ "${1:-}" = health ]; then
         [ -z "$low" ] || issues="$issues, \"disk reserve below $reserve_gb GiB; blocks and reports collectors stopped; expand storage before resuming\""
         printf '{"checked_at_utc": "%s", "free_disk_bytes": %s, "disk_reserve_bytes": %s, "issues": [%s], "stop_collectors": %s, "external_notifications_configured": false}\n' \
             "$(date -u +%Y-%m-%dT%H:%M:%S+00:00)" "${free:-null}" "$reserve" "$issues" \
-            "$([ -n "$low" ] && echo true || echo false)" > "$STATUS/status.json.pending"
+            "$([ -n "$low" ] && echo true || echo false)" > "$pending"
         [ "$code" != 0 ] || code=1
     fi
-    mv "$STATUS/status.json.pending" "$STATUS/status.json"
+    mv "$pending" "$STATUS/status.json"
     cat "$STATUS/status.json"
     if [ -n "$low" ]; then
         # The disk guard: keep the last free space for the database. The

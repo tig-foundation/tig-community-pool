@@ -64,6 +64,18 @@ class ContainerTests(unittest.TestCase):
         self.assertEqual(len(issues), len(SERVICES))
 
 
+    def test_one_off_run_containers_do_not_mask_the_service(self):
+        # `docker compose ps -a` also lists `compose run` containers of a service, labelled one-off.
+        oneoff = {'Service': 'api', 'State': 'exited', 'Health': '', 'Name': 'openpool-api-run-1a2b3c',
+                  'Labels': 'com.docker.compose.oneoff=True,com.docker.compose.service=api'}
+        real = running(*SERVICES)
+        for rows in (real + [oneoff], [oneoff] + real):
+            self.assertEqual(container_issues(json.dumps(rows))[1], [])
+        # With only the one-off left, the service itself is missing.
+        rows = [row for row in real if row['Service'] != 'api'] + [{**oneoff, 'State': 'running'}]
+        self.assertEqual(container_issues(json.dumps(rows))[1], ['api is not running (missing)'])
+
+
 class CertificateTests(unittest.TestCase):
     def test_certificate_missing_and_expiring(self):
         self.assertEqual(certificate_issues(None, NOW)[1], ['origin certificate not found'])
@@ -71,6 +83,11 @@ class CertificateTests(unittest.TestCase):
         self.assertEqual(issues, ['origin certificate expires in 30 days; renew it'])
         self.assertEqual(soon['remaining_days'], 30)
         self.assertEqual(certificate_issues(enddate(NOW + timedelta(days=90)), NOW)[1], [])
+
+    def test_expired_certificate_says_so(self):
+        record, issues = certificate_issues(enddate(NOW - timedelta(days=36)), NOW)
+        self.assertEqual(issues, ['origin certificate expired 36 days ago; renew it'])
+        self.assertEqual(record['remaining_days'], -36)
 
     def test_unreadable_end_date_is_an_issue(self):
         self.assertEqual(certificate_issues('not a date', NOW)[1], ['origin certificate end date could not be read'])
@@ -89,6 +106,13 @@ class DatabaseTests(DatabaseCase):
         self.assertFalse(any('spending cap' in issue for issue in issues), issues)
         self.assertIsInstance(record['new_work_paused'], bool)
         self.assertEqual(set(record), {'blocks', 'new_work_paused', 'spending', 'ledger_audit'})
+
+    def test_a_failing_rule_keeps_the_record(self):
+        # A database answer the rules don't expect is one issue, not a lost record.
+        with mock.patch.object(stack_health, 'spending_issues', side_effect=KeyError('window')):
+            record, issues = database_record(self.db.dsn, time.time())
+        self.assertEqual(set(record), {'blocks', 'new_work_paused', 'spending', 'ledger_audit'})
+        self.assertEqual(issues, ['database health rules failed: KeyError'])
 
 
 class MainTests(unittest.TestCase):

@@ -129,7 +129,7 @@ Header: `Authorization: Bearer <token>`.
 | Status and logs | `pool-compose ps -a` · `pool-compose logs --tail 50 <service>` · `logs -f` |
 | Start, stop, restart | `pool-compose up -d` · `stop` · `down` · `restart <service>` |
 | Nightly evidence clean-up (the timer runs it at 03:30) | `pool-compose nightly` (exit code 2 = another job holds the lock) |
-| Health check (the timer runs it every 5 minutes) | `pool-compose health` (exit 1 = issues; stops `blocks` and `reports` below `HEALTH_DISK_RESERVE_GB`, default 25) |
+| Health check (the timer runs it every 5 minutes) | `pool-compose health` (exit 1 = issues; stops `blocks` and `reports` below `HEALTH_DISK_RESERVE_GB` GiB, default 25) |
 | Testnet free fee credit | `pool-compose run --rm testnet-credit` |
 | Migrations and web files | Automatic through the `init` and `web-assets` services on `up` (`FIRST_START=yes` exactly once) |
 

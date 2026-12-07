@@ -230,7 +230,7 @@ server took about 88 GB. The leaner format writes much less, but the only
 reliable figure is your own: watch how fast the disk fills in the first weeks
 and size the disks from that. The nightly clean-up deletes old raw evidence,
 and the [health check](#the-health-check) stops the two block collectors when
-free space drops below 25 GB, but adding disk in time is the operator's job;
+free space drops below 25 GiB, but adding disk in time is the operator's job;
 the [operator handbook](OPERATOR_HANDBOOK.md#every-day-the-daily-check) gives
 rough figures.
 
@@ -1940,8 +1940,9 @@ Every five minutes the pool checks itself and writes the result to
 
 It also records whether new work is paused (not a problem in itself).
 
-**The disk guard.** If free space drops below the reserve (25 GB unless the
-settings file says otherwise, with a line such as `HEALTH_DISK_RESERVE_GB=40`),
+**The disk guard.** If free space drops below the reserve (25 GiB unless the
+settings file says otherwise, with a line such as `HEALTH_DISK_RESERVE_GB=40`,
+a whole number of GiB; 1 GiB is about 1.07 GB),
 the check stops the `blocks` and `reports` collectors, so the database keeps
 the last of the space. They stay stopped: add disk, then start them again with
 `pool-compose up -d`.
@@ -2132,6 +2133,13 @@ installed its two files; switch its timer on once, as in
 [The health check](#switch-it-on):
 `systemctl enable --now openpool-health.timer`.
 
+**Coming from a release that took its own database copies?** The pool no
+longer makes or reads them. The old copies stay in `/var/lib/openpool/backups`
+(or the folder `BACKUP_DIR` named) until you remove them: move them somewhere
+safe if you want to keep them, otherwise delete the folder. Also delete any
+`BACKUP_DESTINATION`, `BACKUP_DIR`, `BACKUP_KEEP` and `BACKUP_MIN_FREE_GB`
+lines from `/root/openpool-deploy.env`; nothing reads them now.
+
 If setup or its check stops, nothing has been restarted: the pool still runs
 the old release. Correct what it names and run the block again, or
 [go back](#going-back).
@@ -2201,4 +2209,13 @@ cp -a $B/pool-compose /usr/local/sbin/
 cp -a $B/openpool/. /etc/openpool/
 pool-compose up -d
 pool-compose restart nginx
+```
+
+**Going back to a release without the health check** puts back a
+`pool-compose` that has no `health` command, so the health timer would fail
+every five minutes and `status.json` would keep its last record. Switch the
+timer off too:
+
+```sh
+systemctl disable --now openpool-health.timer
 ```

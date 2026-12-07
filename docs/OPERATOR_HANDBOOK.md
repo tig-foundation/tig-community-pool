@@ -84,7 +84,7 @@ if you host the database yourself.
 **Watching the disk is your job.** The pool keeps a copy of every block it
 records. The nightly clean-up clears away old copies under the pool's
 retention rules, and the health check stops the two block collectors when
-less than 25 GB is left, but adding disk is still up to you: if the disk
+less than 25 GiB is left, but adding disk is still up to you: if the disk
 fills, the database stops, and the pool with it. Check the free space
 regularly (the health record, or `df -h /` on the server) and add disk well
 before it runs low. As a
